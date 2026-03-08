@@ -1,6 +1,10 @@
 #ifndef SUNONE_AIMBOT_2_H
 #define SUNONE_AIMBOT_2_H
 
+#ifdef _MSC_VER
+#pragma execution_character_set("utf-8")
+#endif
+
 #include "config.h"
 #ifdef USE_CUDA
 #include "trt_detector.h"

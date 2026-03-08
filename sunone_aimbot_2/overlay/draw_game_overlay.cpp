@@ -19,55 +19,55 @@ extern std::string g_iconLastError;
 
 void draw_game_overlay_settings()
 {
-    if (OverlayUI::BeginSection("General", "game_overlay_section_general"))
+    if (OverlayUI::BeginSection("常规", "game_overlay_section_general"))
     {
-        if (ImGui::Checkbox("Enable", &config.game_overlay_enabled))
+        if (ImGui::Checkbox("启用", &config.game_overlay_enabled))
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("Overlay Max FPS (0 = uncapped)", &config.game_overlay_max_fps, 0, 256);
+        ImGui::SliderInt("叠加层最大 FPS（0 = 不限）", &config.game_overlay_max_fps, 0, 256);
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        if (ImGui::Checkbox("Draw Detection Boxes", &config.game_overlay_draw_boxes))
+        if (ImGui::Checkbox("绘制检测框", &config.game_overlay_draw_boxes))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::Checkbox("Draw Future Positions", &config.game_overlay_draw_future))
+        if (ImGui::Checkbox("绘制未来位置", &config.game_overlay_draw_future))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::Checkbox("Draw Wind Debug Tail", &config.game_overlay_draw_wind_tail))
+        if (ImGui::Checkbox("绘制风力调试轨迹", &config.game_overlay_draw_wind_tail))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::Checkbox("Show Target Correction", &config.game_overlay_show_target_correction))
+        if (ImGui::Checkbox("显示目标修正", &config.game_overlay_show_target_correction))
             OverlayConfig_MarkDirty();
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Box Color", "game_overlay_section_box_color"))
+    if (OverlayUI::BeginSection("检测框颜色", "game_overlay_section_box_color"))
     {
         bool colorChanged = false;
 
-        ImGui::SliderInt("A##go_box_a", &config.game_overlay_box_a, 0, 255);
+        ImGui::SliderInt("透明度##go_box_a", &config.game_overlay_box_a, 0, 255);
         colorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("R##go_box_r", &config.game_overlay_box_r, 0, 255);
+        ImGui::SliderInt("红色##go_box_r", &config.game_overlay_box_r, 0, 255);
         colorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("G##go_box_g", &config.game_overlay_box_g, 0, 255);
+        ImGui::SliderInt("绿色##go_box_g", &config.game_overlay_box_g, 0, 255);
         colorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("B##go_box_b", &config.game_overlay_box_b, 0, 255);
+        ImGui::SliderInt("蓝色##go_box_b", &config.game_overlay_box_b, 0, 255);
         colorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderFloat("Box Thickness", &config.game_overlay_box_thickness, 0.5f, 10.0f, "%.1f");
+        ImGui::SliderFloat("框线粗细", &config.game_overlay_box_thickness, 0.5f, 10.0f, "%.1f");
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
@@ -77,34 +77,34 @@ void draw_game_overlay_settings()
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Capture Frame", "game_overlay_section_capture_frame"))
+    if (OverlayUI::BeginSection("捕获边框", "game_overlay_section_capture_frame"))
     {
-        if (ImGui::Checkbox("Draw Capture Frame", &config.game_overlay_draw_frame))
+        if (ImGui::Checkbox("绘制捕获边框", &config.game_overlay_draw_frame))
             OverlayConfig_MarkDirty();
 
         bool frameColorChanged = false;
 
-        ImGui::SliderInt("A##go_frame_a", &config.game_overlay_frame_a, 0, 255);
+        ImGui::SliderInt("透明度##go_frame_a", &config.game_overlay_frame_a, 0, 255);
         frameColorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("R##go_frame_r", &config.game_overlay_frame_r, 0, 255);
+        ImGui::SliderInt("红色##go_frame_r", &config.game_overlay_frame_r, 0, 255);
         frameColorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("G##go_frame_g", &config.game_overlay_frame_g, 0, 255);
+        ImGui::SliderInt("绿色##go_frame_g", &config.game_overlay_frame_g, 0, 255);
         frameColorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("B##go_frame_b", &config.game_overlay_frame_b, 0, 255);
+        ImGui::SliderInt("蓝色##go_frame_b", &config.game_overlay_frame_b, 0, 255);
         frameColorChanged |= ImGui::IsItemEdited();
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderFloat("Frame Thickness", &config.game_overlay_frame_thickness, 0.5f, 10.0f, "%.1f");
+        ImGui::SliderFloat("边框粗细", &config.game_overlay_frame_thickness, 0.5f, 10.0f, "%.1f");
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
@@ -114,22 +114,22 @@ void draw_game_overlay_settings()
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Future Point Style", "game_overlay_section_future_style"))
+    if (OverlayUI::BeginSection("未来点样式", "game_overlay_section_future_style"))
     {
-        ImGui::SliderFloat("Point Radius", &config.game_overlay_future_point_radius, 1.0f, 20.0f, "%.1f");
+        ImGui::SliderFloat("点半径", &config.game_overlay_future_point_radius, 1.0f, 20.0f, "%.1f");
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderFloat("Point Step Alpha Falloff", &config.game_overlay_future_alpha_falloff, 0.1f, 5.0f, "%.2f");
+        ImGui::SliderFloat("点透明度衰减", &config.game_overlay_future_alpha_falloff, 0.1f, 5.0f, "%.2f");
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Icon Overlay", "game_overlay_section_icon"))
+    if (OverlayUI::BeginSection("图标叠加", "game_overlay_section_icon"))
     {
-        if (ImGui::Checkbox("Enable Icon Overlay", &config.game_overlay_icon_enabled))
+        if (ImGui::Checkbox("启用图标叠加", &config.game_overlay_icon_enabled))
             OverlayConfig_MarkDirty();
 
         if (!config.game_overlay_icon_enabled)
@@ -149,14 +149,14 @@ void draw_game_overlay_settings()
             memcpy(iconPathBuf, p.c_str(), p.size());
         }
 
-        if (ImGui::InputText("Icon Path", iconPathBuf, IM_ARRAYSIZE(iconPathBuf)))
+        if (ImGui::InputText("图标路径", iconPathBuf, IM_ARRAYSIZE(iconPathBuf)))
         {
             config.game_overlay_icon_path = iconPathBuf;
             OverlayConfig_MarkDirty();
         }
 
         ImGui::SameLine();
-        if (ImGui::Button("Browse##icon_path"))
+        if (ImGui::Button("浏览##icon_path"))
         {
             char filePath[MAX_PATH] = {};
             OPENFILENAMEA ofn = {};
@@ -164,7 +164,7 @@ void draw_game_overlay_settings()
             ofn.hwndOwner = nullptr;
             ofn.lpstrFile = filePath;
             ofn.nMaxFile = sizeof(filePath);
-            ofn.lpstrFilter = "Image Files\0*.png;*.jpg;*.jpeg;*.bmp;*.ico\0All Files\0*.*\0";
+            ofn.lpstrFilter = "图片文件\0*.png;*.jpg;*.jpeg;*.bmp;*.ico\0所有文件\0*.*\0";
             ofn.nFilterIndex = 1;
             ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
 
@@ -176,29 +176,30 @@ void draw_game_overlay_settings()
             }
         }
 
-        ImGui::SliderInt("Icon Width", &config.game_overlay_icon_width, 4, 512);
+        ImGui::SliderInt("图标宽度", &config.game_overlay_icon_width, 4, 512);
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("Icon Height", &config.game_overlay_icon_height, 4, 512);
+        ImGui::SliderInt("图标高度", &config.game_overlay_icon_height, 4, 512);
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderFloat("Icon Offset X", &config.game_overlay_icon_offset_x, -500.0f, 500.0f, "%.1f");
+        ImGui::SliderFloat("图标 X 偏移", &config.game_overlay_icon_offset_x, -500.0f, 500.0f, "%.1f");
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderFloat("Icon Offset Y", &config.game_overlay_icon_offset_y, -500.0f, 500.0f, "%.1f");
+        ImGui::SliderFloat("图标 Y 偏移", &config.game_overlay_icon_offset_y, -500.0f, 500.0f, "%.1f");
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        if (ImGui::InputInt("Icon Class (-1 = all)", &config.game_overlay_icon_class))
+        if (ImGui::InputInt("图标类别（-1 = 全部）", &config.game_overlay_icon_class))
         {
             if (config.game_overlay_icon_class < -1) config.game_overlay_icon_class = -1;
             OverlayConfig_MarkDirty();
         }
 
         const char* anchors[] = { "center", "top", "bottom", "head" };
+        const char* anchorLabels[] = { "中心", "顶部", "底部", "头部" };
         int currentAnchor = 0;
         for (int i = 0; i < (int)(sizeof(anchors) / sizeof(anchors[0])); ++i)
         {
@@ -209,7 +210,7 @@ void draw_game_overlay_settings()
             }
         }
 
-        if (ImGui::Combo("Icon Anchor", &currentAnchor, anchors, IM_ARRAYSIZE(anchors)))
+        if (ImGui::Combo("图标锚点", &currentAnchor, anchorLabels, IM_ARRAYSIZE(anchorLabels)))
         {
             config.game_overlay_icon_anchor = anchors[currentAnchor];
             OverlayConfig_MarkDirty();
@@ -218,15 +219,15 @@ void draw_game_overlay_settings()
         if (!config.game_overlay_icon_enabled)
         {
             ImGui::EndDisabled();
-            ImGui::TextDisabled("Enable Icon Overlay to edit settings.");
+            ImGui::TextDisabled("启用图标叠加后才能编辑这些设置。\n");
         }
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Aim Simulation", "game_overlay_section_aim_sim"))
+    if (OverlayUI::BeginSection("瞄准模拟", "game_overlay_section_aim_sim"))
     {
-        if (ImGui::Checkbox("Enable Aim Simulation Window", &config.aim_sim_enabled))
+        if (ImGui::Checkbox("启用瞄准模拟窗口", &config.aim_sim_enabled))
             OverlayConfig_MarkDirty();
 
         if (!config.aim_sim_enabled)
@@ -234,40 +235,40 @@ void draw_game_overlay_settings()
             ImGui::BeginDisabled();
         }
 
-        ImGui::SliderInt("Sim X", &config.aim_sim_x, -3000, 3000);
+        ImGui::SliderInt("模拟窗口 X", &config.aim_sim_x, -3000, 3000);
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("Sim Y", &config.aim_sim_y, -3000, 3000);
+        ImGui::SliderInt("模拟窗口 Y", &config.aim_sim_y, -3000, 3000);
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("Sim Width", &config.aim_sim_width, 220, 1600);
+        ImGui::SliderInt("模拟窗口宽度", &config.aim_sim_width, 220, 1600);
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        ImGui::SliderInt("Sim Height", &config.aim_sim_height, 180, 1000);
+        ImGui::SliderInt("模拟窗口高度", &config.aim_sim_height, 180, 1000);
         if (ImGui::IsItemDeactivatedAfterEdit())
             OverlayConfig_MarkDirty();
 
-        if (ImGui::SliderInt("Sim FPS Min", &config.aim_sim_fps_min, 15, 360))
+        if (ImGui::SliderInt("模拟 FPS 最小值", &config.aim_sim_fps_min, 15, 360))
         {
             if (config.aim_sim_fps_min > config.aim_sim_fps_max)
                 config.aim_sim_fps_max = config.aim_sim_fps_min;
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderInt("Sim FPS Max", &config.aim_sim_fps_max, 15, 360))
+        if (ImGui::SliderInt("模拟 FPS 最大值", &config.aim_sim_fps_max, 15, 360))
         {
             if (config.aim_sim_fps_max < config.aim_sim_fps_min)
                 config.aim_sim_fps_min = config.aim_sim_fps_max;
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderFloat("FPS Jitter", &config.aim_sim_fps_jitter, 0.0f, 0.8f, "%.3f"))
+        if (ImGui::SliderFloat("FPS 抖动", &config.aim_sim_fps_jitter, 0.0f, 0.8f, "%.3f"))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::SliderFloat("Capture Delay (ms)", &config.aim_sim_capture_delay_ms, 0.0f, 80.0f, "%.1f"))
+        if (ImGui::SliderFloat("捕获延迟（ms）", &config.aim_sim_capture_delay_ms, 0.0f, 80.0f, "%.1f"))
             OverlayConfig_MarkDirty();
 
         static bool delayedSnapshotPending = false;
@@ -336,63 +337,63 @@ void draw_game_overlay_settings()
             delayedSnapshotPending = false;
         }
 
-        if (ImGui::Checkbox("Use Live Inference Delay", &config.aim_sim_use_live_inference))
+        if (ImGui::Checkbox("使用实时推理延迟", &config.aim_sim_use_live_inference))
             OverlayConfig_MarkDirty();
         ImGui::SameLine();
-        if (ImGui::Button("Snapshot Metrics"))
+        if (ImGui::Button("抓取当前指标"))
             apply_snapshot_metrics();
         if (ImGui::IsItemHovered())
         {
             ImGui::SetTooltip(
-                "Capture Delay <- 1000/FPS\n"
-                "Inference Delay <- current backend inference\n"
-                "Extra Delay <- preprocess + copy + postprocess + NMS"
+                "捕获延迟 <- 1000/FPS\n"
+                "推理延迟 <- 当前后端推理耗时\n"
+                "额外延迟 <- 预处理 + 拷贝 + 后处理 + NMS"
             );
         }
         ImGui::SameLine();
-        if (ImGui::Button("Snapshot in 4s"))
+        if (ImGui::Button("4 秒后抓取"))
         {
             delayedSnapshotPending = true;
             delayedSnapshotApplyAt = ImGui::GetTime() + 4.0;
         }
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Start 4-second timer, then snapshot metrics automatically.");
+            ImGui::SetTooltip("开始 4 秒倒计时，随后自动抓取当前指标。\n");
 
         if (delayedSnapshotPending)
         {
             const double remaining = std::max(0.0, delayedSnapshotApplyAt - ImGui::GetTime());
             ImGui::SameLine();
-            ImGui::TextDisabled("Auto in %.1fs", static_cast<float>(remaining));
+            ImGui::TextDisabled("将在 %.1f 秒后自动抓取", static_cast<float>(remaining));
         }
 
-        if (ImGui::SliderFloat("Inference Delay (ms)", &config.aim_sim_inference_delay_ms, 0.0f, 120.0f, "%.1f"))
+        if (ImGui::SliderFloat("推理延迟（ms）", &config.aim_sim_inference_delay_ms, 0.0f, 120.0f, "%.1f"))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::SliderFloat("Input Delay (ms)", &config.aim_sim_input_delay_ms, 0.0f, 60.0f, "%.1f"))
+        if (ImGui::SliderFloat("输入延迟（ms）", &config.aim_sim_input_delay_ms, 0.0f, 60.0f, "%.1f"))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::SliderFloat("Extra Delay (ms)", &config.aim_sim_extra_delay_ms, 0.0f, 60.0f, "%.1f"))
+        if (ImGui::SliderFloat("额外延迟（ms）", &config.aim_sim_extra_delay_ms, 0.0f, 60.0f, "%.1f"))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::SliderFloat("Target Max Speed", &config.aim_sim_target_max_speed, 20.0f, 2500.0f, "%.0f"))
+        if (ImGui::SliderFloat("目标最大速度", &config.aim_sim_target_max_speed, 20.0f, 2500.0f, "%.0f"))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::SliderFloat("Target Accel", &config.aim_sim_target_accel, 20.0f, 10000.0f, "%.0f"))
+        if (ImGui::SliderFloat("目标加速度", &config.aim_sim_target_accel, 20.0f, 10000.0f, "%.0f"))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::SliderFloat("Target Stop Chance", &config.aim_sim_target_stop_chance, 0.0f, 0.95f, "%.2f"))
+        if (ImGui::SliderFloat("目标停止概率", &config.aim_sim_target_stop_chance, 0.0f, 0.95f, "%.2f"))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::Checkbox("Show Delayed Observation", &config.aim_sim_show_observed))
+        if (ImGui::Checkbox("显示延迟观测点", &config.aim_sim_show_observed))
             OverlayConfig_MarkDirty();
 
-        if (ImGui::Checkbox("Show Trajectory History", &config.aim_sim_show_history))
+        if (ImGui::Checkbox("显示轨迹历史", &config.aim_sim_show_history))
             OverlayConfig_MarkDirty();
 
         if (!config.aim_sim_enabled)
         {
             ImGui::EndDisabled();
-            ImGui::TextDisabled("Enable Aim Simulation Window to edit settings.");
+            ImGui::TextDisabled("启用瞄准模拟窗口后才能编辑这些设置。\n");
         }
 
         OverlayUI::EndSection();
@@ -400,7 +401,7 @@ void draw_game_overlay_settings()
 
     if (!g_iconLastError.empty())
     {
-        if (OverlayUI::BeginSection("Errors", "game_overlay_section_errors"))
+        if (OverlayUI::BeginSection("错误信息", "game_overlay_section_errors"))
         {
             ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 100, 100, 255));
             ImGui::TextWrapped("%s", g_iconLastError.c_str());

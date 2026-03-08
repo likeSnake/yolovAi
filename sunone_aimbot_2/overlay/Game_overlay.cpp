@@ -642,7 +642,7 @@ HRESULT Game_overlay::Impl::CreateTextFormat(
         DWRITE_FONT_WEIGHT_NORMAL,
         DWRITE_FONT_STYLE_NORMAL,
         DWRITE_FONT_STRETCH_NORMAL,
-        size, L"en-US", &fmt)))
+        size, L"zh-CN", &fmt)))
         return E_FAIL;
 
     fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -820,7 +820,7 @@ void Game_overlay::Impl::RenderOne()
                 brush->SetColor(ToD2DColor(c.color));
                 ComPtr<IDWriteTextFormat> fmt;
                 if (SUCCEEDED(CreateTextFormat(
-                    c.fontName.empty() ? L"Segoe UI" : c.fontName,
+                    c.fontName.empty() ? L"Microsoft YaHei UI" : c.fontName,
                     c.textPos.size, &fmt)))
                 {
                     D2D1_RECT_F layout = D2D1::RectF(

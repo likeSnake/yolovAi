@@ -31,28 +31,28 @@
 
 #ifdef USE_CUDA
 static const char* kDepthColormapNames[] = {
-    "Autumn",
-    "Bone",
-    "Jet",
-    "Winter",
-    "Rainbow",
-    "Ocean",
-    "Summer",
-    "Spring",
-    "Cool",
+    "秋色",
+    "骨骼",
+    "喷射",
+    "冬季",
+    "彩虹",
+    "海洋",
+    "夏季",
+    "春季",
+    "冷色",
     "HSV",
-    "Pink",
-    "Hot",
+    "粉色",
+    "热力",
     "Parula",
-    "Magma",
-    "Inferno",
-    "Plasma",
+    "熔岩",
+    "炼狱",
+    "等离子",
     "Viridis",
     "Cividis",
-    "Twilight",
-    "Twilight Shifted",
-    "Turbo",
-    "Deepgreen"
+    "暮光",
+    "偏移暮光",
+    "涡轮",
+    "深绿"
 };
 
 namespace
@@ -79,14 +79,14 @@ namespace
 void draw_depth()
 {
 #ifndef USE_CUDA
-    if (OverlayUI::BeginSection("Depth", "depth_section_unavailable"))
+    if (OverlayUI::BeginSection("深度", "depth_section_unavailable"))
     {
-        ImGui::TextUnformatted("Depth requires a CUDA build.");
+        ImGui::TextUnformatted("深度功能需要 CUDA 版本构建。\n");
         OverlayUI::EndSection();
     }
     return;
 #else
-    static std::string depthStatus = "Depth runtime is managed automatically.";
+    static std::string depthStatus = "深度运行时会自动管理。";
     static std::atomic<bool> depthExportRunning{ false };
     static std::thread depthExportThread;
     static std::mutex depthExportMutex;
@@ -109,18 +109,18 @@ void draw_depth()
     std::string selectedModel;
     bool hasModels = !availableDepthModels.empty();
 
-    if (OverlayUI::BeginSection("Depth Inference", "depth_section_inference"))
+    if (OverlayUI::BeginSection("深度推理", "depth_section_inference"))
     {
-        if (ImGui::Checkbox("Enable Depth Inference", &config.depth_inference_enabled))
+        if (ImGui::Checkbox("启用深度推理", &config.depth_inference_enabled))
         {
             OverlayConfig_MarkDirty();
             if (!config.depth_inference_enabled)
-                depthStatus = "Depth inference disabled.";
+                depthStatus = "深度推理已禁用。";
         }
 
         if (!hasModels)
         {
-            ImGui::Text("No depth models available in 'models/depth'.");
+            ImGui::Text("models/depth 中没有可用的深度模型。\n");
         }
         else
         {
@@ -143,7 +143,7 @@ void draw_depth()
                 modelItems.push_back(modelName.c_str());
             }
 
-            if (ImGui::Combo("Depth model", &currentModelIndex, modelItems.data(), static_cast<int>(modelItems.size())))
+            if (ImGui::Combo("深度模型", &currentModelIndex, modelItems.data(), static_cast<int>(modelItems.size())))
             {
                 if (config.depth_model_path != availableDepthModels[currentModelIndex])
                 {
@@ -161,17 +161,17 @@ void draw_depth()
         {
             ImGui::BeginDisabled();
         }
-        if (ImGui::Button("Load depth model"))
+        if (ImGui::Button("加载深度模型"))
         {
             if (config.depth_model_path != selectedModel)
             {
                 config.depth_model_path = selectedModel;
                 OverlayConfig_MarkDirty();
-                depthStatus = "Depth model path applied. Runtime loader will update automatically.";
+                depthStatus = "已应用深度模型路径，运行时加载器会自动更新。";
             }
             else
             {
-                depthStatus = "Depth model path already selected.";
+                depthStatus = "当前深度模型路径已是所选项。";
             }
         }
         if (!hasModels || selectedIsOnnx || exportBusy)
@@ -185,7 +185,7 @@ void draw_depth()
         {
             ImGui::BeginDisabled();
         }
-        if (ImGui::Button("Export depth engine"))
+        if (ImGui::Button("导出深度引擎"))
         {
             if (!depthExportRunning.load())
             {
@@ -198,11 +198,11 @@ void draw_depth()
                 std::string exportPath = selectedModel;
                 if (exportPath.empty())
                 {
-                    depthStatus = "Set a depth ONNX path to export.";
+                    depthStatus = "请先设置要导出的深度 ONNX 路径。";
                 }
                 else if (!HasExtensionCaseInsensitive(exportPath, ".onnx"))
                 {
-                    depthStatus = "Export expects an .onnx depth model path.";
+                    depthStatus = "导出功能需要 .onnx 深度模型路径。";
                 }
                 else
                 {
@@ -212,13 +212,13 @@ void draw_depth()
                         std::string result;
                         if (exporter.initialize(exportPath, gLogger))
                         {
-                            result = "Depth engine exported next to the ONNX file.";
+                            result = "深度引擎已导出到 ONNX 文件旁边。";
                         }
                         else
                         {
                             if (gTrtExportCancelRequested.load())
                             {
-                                result = "Depth export canceled.";
+                                result = "深度导出已取消。";
                             }
                             else
                             {
@@ -242,63 +242,63 @@ void draw_depth()
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Depth Runtime", "depth_section_runtime"))
+    if (OverlayUI::BeginSection("深度运行时", "depth_section_runtime"))
     {
-        if (ImGui::SliderInt("Depth FPS", &config.depth_fps, 0, 120))
+        if (ImGui::SliderInt("深度 FPS", &config.depth_fps, 0, 120))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderInt("Depth Mask FPS", &config.depth_mask_fps, 1, 30))
+        if (ImGui::SliderInt("深度遮罩 FPS", &config.depth_mask_fps, 1, 30))
         {
             OverlayConfig_MarkDirty();
         }
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Depth Mask", "depth_section_mask"))
+    if (OverlayUI::BeginSection("深度遮罩", "depth_section_mask"))
     {
-        if (ImGui::Checkbox("Enable Depth Mask", &config.depth_mask_enabled))
+        if (ImGui::Checkbox("启用深度遮罩", &config.depth_mask_enabled))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderInt("Depth Mask Near %", &config.depth_mask_near_percent, 1, 100))
+        if (ImGui::SliderInt("深度遮罩近距百分比", &config.depth_mask_near_percent, 1, 100))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderInt("Depth Mask Expand (px)", &config.depth_mask_expand, 0, 128))
+        if (ImGui::SliderInt("深度遮罩扩展（像素）", &config.depth_mask_expand, 0, 128))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderInt("Depth Mask Hold Frames", &config.depth_mask_hold_frames, 0, 120))
+        if (ImGui::SliderInt("深度遮罩保持帧数", &config.depth_mask_hold_frames, 0, 120))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderInt("Depth Mask Alpha", &config.depth_mask_alpha, 0, 255))
+        if (ImGui::SliderInt("深度遮罩透明度", &config.depth_mask_alpha, 0, 255))
         {
             OverlayConfig_MarkDirty();
         }
         if (config.depth_mask_enabled && config.depth_mask_alpha == 0)
         {
-            ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "Depth mask is invisible: alpha is 0.");
+            ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "深度遮罩当前不可见：透明度为 0。\n");
         }
 
-        if (ImGui::Checkbox("Depth Mask Invert", &config.depth_mask_invert))
+        if (ImGui::Checkbox("反转深度遮罩", &config.depth_mask_invert))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::Checkbox("Depth Debug Overlay (Game)", &config.depth_debug_overlay_enabled))
+        if (ImGui::Checkbox("游戏中显示深度调试叠加", &config.depth_debug_overlay_enabled))
         {
             OverlayConfig_MarkDirty();
         }
 
         int colormapIndex = config.depth_colormap;
-        if (ImGui::Combo("Depth colormap", &colormapIndex, kDepthColormapNames, IM_ARRAYSIZE(kDepthColormapNames)))
+        if (ImGui::Combo("深度伪彩映射", &colormapIndex, kDepthColormapNames, IM_ARRAYSIZE(kDepthColormapNames)))
         {
             config.depth_colormap = colormapIndex;
             OverlayConfig_MarkDirty();
@@ -307,9 +307,9 @@ void draw_depth()
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Depth Status", "depth_section_status"))
+    if (OverlayUI::BeginSection("深度状态", "depth_section_status"))
     {
-        ImGui::Text("Status: %s", depthStatus.c_str());
+        ImGui::Text("状态：%s", depthStatus.c_str());
 
         if (config.depth_inference_enabled && config.depth_mask_enabled)
         {
@@ -319,27 +319,27 @@ void draw_depth()
             const auto frameSize = depthMask.lastFrameSize();
 
             ImGui::Separator();
-            ImGui::Text("Mask runtime: %s", state.model_ready ? "ready" : "not ready");
-            ImGui::Text("Mask model path: %s",
-                state.last_model_path.empty() ? "(none)" : state.last_model_path.c_str());
+            ImGui::Text("遮罩运行状态：%s", state.model_ready ? "已就绪" : "未就绪");
+            ImGui::Text("遮罩模型路径：%s",
+                state.last_model_path.empty() ? "（无）" : state.last_model_path.c_str());
             if (frameSize.first > 0 && frameSize.second > 0)
-                ImGui::Text("Last mask frame: %dx%d", frameSize.first, frameSize.second);
+                ImGui::Text("最近遮罩帧：%dx%d", frameSize.first, frameSize.second);
 
             if (!lastErr.empty())
-                ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "Mask error: %s", lastErr.c_str());
+                ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "遮罩错误：%s", lastErr.c_str());
         }
         else if (config.depth_inference_enabled)
         {
             ImGui::Separator();
-            ImGui::TextUnformatted("Depth mask is disabled.");
+            ImGui::TextUnformatted("深度遮罩已禁用。\n");
         }
         else
         {
             ImGui::Separator();
-            ImGui::TextUnformatted("Depth inference is disabled.");
+            ImGui::TextUnformatted("深度推理已禁用。\n");
         }
 
-        ImGui::TextUnformatted("Depth preview appears in game overlay when debug overlay is enabled.");
+        ImGui::TextUnformatted("开启调试叠加后，深度预览会显示在游戏叠加层中。\n");
         OverlayUI::EndSection();
     }
 #endif

@@ -13,6 +13,24 @@
 #include "AimbotTarget.h"
 #include "config.h"
 
+namespace
+{
+int getTargetClassPriority(int classId, bool disableHeadshot)
+{
+    return config.targetClassPriorityIndex(classId, disableHeadshot);
+}
+
+bool isTargetClassAllowed(int classId, bool disableHeadshot)
+{
+    return config.isTargetClassEnabled(classId, disableHeadshot);
+}
+
+double getTargetYOffset(int classId)
+{
+    return (classId == config.class_head) ? config.head_y_offset : config.body_y_offset;
+}
+}
+
 AimbotTarget::AimbotTarget()
     : x(0), y(0), w(0), h(0), classId(0), pivotX(0.0), pivotY(0.0)
 {
@@ -38,48 +56,25 @@ AimbotTarget* sortTargets(
     cv::Point center(screenWidth / 2, screenHeight / 2);
 
     double minDistance = std::numeric_limits<double>::max();
+    int bestPriority = std::numeric_limits<int>::max();
     int nearestIdx = -1;
-    int targetY = 0;
-
-    if (!disableHeadshot)
+    for (size_t i = 0; i < boxes.size(); ++i)
     {
-        for (size_t i = 0; i < boxes.size(); i++)
-        {
-            if (classes[i] == config.class_head)
-            {
-                int headOffsetY = static_cast<int>(boxes[i].height * config.head_y_offset);
-                cv::Point targetPoint(boxes[i].x + boxes[i].width / 2, boxes[i].y + headOffsetY);
-                double distance = std::pow(targetPoint.x - center.x, 2) + std::pow(targetPoint.y - center.y, 2);
-                if (distance < minDistance)
-                {
-                    minDistance = distance;
-                    nearestIdx = static_cast<int>(i);
-                    targetY = targetPoint.y;
-                }
-            }
-        }
-    }
+        const int cls = classes[i];
+        if (!isTargetClassAllowed(cls, disableHeadshot))
+            continue;
 
-    if (disableHeadshot || nearestIdx == -1)
-    {
-        minDistance = std::numeric_limits<double>::max();
-        for (size_t i = 0; i < boxes.size(); i++)
-        {
-            if (disableHeadshot && classes[i] == config.class_head)
-                continue;
+        const int priority = getTargetClassPriority(cls, disableHeadshot);
+        const double yOffset = getTargetYOffset(cls);
+        const double targetX = boxes[i].x + boxes[i].width * 0.5;
+        const double targetY = boxes[i].y + boxes[i].height * yOffset;
+        const double distance = std::pow(targetX - center.x, 2) + std::pow(targetY - center.y, 2);
 
-            if (classes[i] == config.class_player)
-            {
-                int offsetY = static_cast<int>(boxes[i].height * config.body_y_offset);
-                cv::Point targetPoint(boxes[i].x + boxes[i].width / 2, boxes[i].y + offsetY);
-                double distance = std::pow(targetPoint.x - center.x, 2) + std::pow(targetPoint.y - center.y, 2);
-                if (distance < minDistance)
-                {
-                    minDistance = distance;
-                    nearestIdx = static_cast<int>(i);
-                    targetY = targetPoint.y;
-                }
-            }
+        if (priority < bestPriority || (priority == bestPriority && distance < minDistance))
+        {
+            bestPriority = priority;
+            minDistance = distance;
+            nearestIdx = static_cast<int>(i);
         }
     }
 
@@ -88,24 +83,15 @@ AimbotTarget* sortTargets(
         return nullptr;
     }
 
-    int finalY = 0;
-    if (classes[nearestIdx] == config.class_head)
-    {
-        int headOffsetY = static_cast<int>(boxes[nearestIdx].height * config.head_y_offset);
-        finalY = boxes[nearestIdx].y + headOffsetY - boxes[nearestIdx].height / 2;
-    }
-    else
-    {
-        finalY = targetY - boxes[nearestIdx].height / 2;
-    }
-
     int finalX = boxes[nearestIdx].x;
+    const double finalYOffset = getTargetYOffset(classes[nearestIdx]);
+    int finalY = static_cast<int>(std::lround(boxes[nearestIdx].y + boxes[nearestIdx].height * finalYOffset - boxes[nearestIdx].height * 0.5));
     int finalW = boxes[nearestIdx].width;
     int finalH = boxes[nearestIdx].height;
     int finalClass = classes[nearestIdx];
 
     double pivotX = finalX + (finalW / 2.0);
-    double pivotY = finalY + (finalH / 2.0);
+    double pivotY = boxes[nearestIdx].y + boxes[nearestIdx].height * finalYOffset;
 
     return new AimbotTarget(finalX, finalY, finalW, finalH, finalClass, pivotX, pivotY);
 }
@@ -150,7 +136,7 @@ void MultiTargetTracker::pruneDeadTracks()
         tracks_.end());
 }
 
-int MultiTargetTracker::chooseBestTrack(int screenWidth, int screenHeight) const
+int MultiTargetTracker::chooseBestTrack(int screenWidth, int screenHeight, bool disableHeadshot) const
 {
     if (tracks_.empty())
         return -1;
@@ -167,12 +153,16 @@ int MultiTargetTracker::chooseBestTrack(int screenWidth, int screenHeight) const
         if (t.missed > allowedMissedFrames(t))
             continue;
 
+        const int classPriority = getTargetClassPriority(t.aimClassId, disableHeadshot);
+        if (classPriority == std::numeric_limits<int>::max())
+            continue;
+
         const double dx = t.pivotX - cx;
         const double dy = t.pivotY - cy;
         const double dist = std::hypot(dx, dy);
         const double hitBonus = std::min(5, t.hits) * 4.0;
         const double missPenalty = t.missed * 50.0;
-        const double score = dist + missPenalty - hitBonus;
+        const double score = classPriority * 100000.0 + dist + missPenalty - hitBonus;
 
         if (score < bestScore)
         {
@@ -215,30 +205,24 @@ void MultiTargetTracker::update(
     for (size_t i = 0; i < boxes.size(); ++i)
     {
         const int cls = classes[i];
-        if (disableHeadshot)
-        {
-            if (cls != config.class_player)
-                continue;
-        }
-        else
-        {
-            if (cls != config.class_player && cls != config.class_head)
-            {
-                continue;
-            }
-        }
+        if (!isTargetClassAllowed(cls, disableHeadshot))
+            continue;
 
         const cv::Rect& b = boxes[i];
-        const double yOffset = (cls == config.class_head) ? config.head_y_offset : config.body_y_offset;
+        const double yOffset = getTargetYOffset(cls);
         DetectionCandidate d;
         d.box = cv::Rect2f(static_cast<float>(b.x), static_cast<float>(b.y), static_cast<float>(b.width), static_cast<float>(b.height));
         d.classId = cls;
+        d.aimClassId = cls;
         d.pivotX = b.x + b.width * 0.5;
         d.pivotY = b.y + b.height * yOffset;
         dets.push_back(d);
     }
 
-    if (!disableHeadshot && !dets.empty())
+    if (!disableHeadshot &&
+        !dets.empty() &&
+        isTargetClassAllowed(config.class_player, false) &&
+        isTargetClassAllowed(config.class_head, false))
     {
         // If head and player detections refer to the same entity, keep one track candidate
         // (player box for stable identity) but move its pivot to the head point.
@@ -315,6 +299,7 @@ void MultiTargetTracker::update(
                 DetectionCandidate d = dets[i];
                 if (d.classId == config.class_player && playerHasHeadPivot[i])
                 {
+                    d.aimClassId = config.class_head;
                     d.pivotX = playerHeadPivotX[i];
                     d.pivotY = playerHeadPivotY[i];
                 }
@@ -489,6 +474,7 @@ void MultiTargetTracker::update(
             t.pivotX = d.pivotX;
             t.pivotY = d.pivotY;
             t.classId = d.classId;
+            t.aimClassId = d.aimClassId;
             t.hits += 1;
             t.missed = 0;
             t.observedThisFrame = true;
@@ -522,6 +508,7 @@ void MultiTargetTracker::update(
         t.id = nextId_++;
         t.box = d.box;
         t.classId = d.classId;
+        t.aimClassId = d.aimClassId;
         t.hits = 1;
         t.missed = 0;
         t.observedThisFrame = true;
@@ -538,14 +525,14 @@ void MultiTargetTracker::update(
 
     if (!keepCurrentLock)
     {
-        const int bestIdx = chooseBestTrack(screenWidth, screenHeight);
+        const int bestIdx = chooseBestTrack(screenWidth, screenHeight, disableHeadshot);
         lockedTrackId_ = (bestIdx >= 0) ? tracks_[bestIdx].id : -1;
         return;
     }
 
     if (lockedTrackId_ == -1)
     {
-        const int bestIdx = chooseBestTrack(screenWidth, screenHeight);
+        const int bestIdx = chooseBestTrack(screenWidth, screenHeight, disableHeadshot);
         lockedTrackId_ = (bestIdx >= 0) ? tracks_[bestIdx].id : -1;
     }
 }
@@ -563,6 +550,8 @@ bool MultiTargetTracker::getLockedTarget(LockedTargetInfo& out) const
     out.trackId = t.id;
     out.observedThisFrame = t.observedThisFrame;
     out.missedFrames = t.missed;
+    out.velocityX = static_cast<double>(t.velocity.x);
+    out.velocityY = static_cast<double>(t.velocity.y);
     out.target = AimbotTarget(
         static_cast<int>(std::lround(t.box.x)),
         static_cast<int>(std::lround(t.box.y)),

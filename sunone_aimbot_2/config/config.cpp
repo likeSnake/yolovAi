@@ -9,9 +9,79 @@
 #include <filesystem>
 #include <unordered_map>
 #include <algorithm>
+#include <cmath>
+#include <cctype>
+#include <limits>
 
 #include "config.h"
 #include "modules/SimpleIni.h"
+
+namespace
+{
+std::vector<int> parseIntListValue(const std::string& value)
+{
+    std::vector<int> out;
+    std::stringstream ss(value);
+    std::string item;
+    while (std::getline(ss, item, ','))
+    {
+        item.erase(item.begin(), std::find_if(item.begin(), item.end(), [](unsigned char ch) { return !std::isspace(ch); }));
+        item.erase(std::find_if(item.rbegin(), item.rend(), [](unsigned char ch) { return !std::isspace(ch); }).base(), item.end());
+        if (item.empty())
+            continue;
+
+        try
+        {
+            out.push_back(std::stoi(item));
+        }
+        catch (...)
+        {
+        }
+    }
+    return out;
+}
+
+std::string joinIntListValue(const std::vector<int>& values)
+{
+    std::ostringstream oss;
+    for (size_t i = 0; i < values.size(); ++i)
+    {
+        if (i != 0)
+            oss << ",";
+        oss << values[i];
+    }
+    return oss.str();
+}
+
+void normalizeTargetClassPriorityVector(std::vector<int>& classes, int fallbackPlayer, int fallbackHead)
+{
+    std::vector<int> normalized;
+    normalized.reserve(classes.size() + 2);
+
+    auto pushUnique = [&](int classId)
+    {
+        if (classId < 0)
+            return;
+        if (std::find(normalized.begin(), normalized.end(), classId) != normalized.end())
+            return;
+        normalized.push_back(classId);
+    };
+
+    for (int classId : classes)
+        pushUnique(classId);
+
+    if (normalized.empty())
+    {
+        pushUnique(fallbackPlayer);
+        pushUnique(fallbackHead);
+    }
+
+    if (normalized.empty())
+        normalized.push_back(0);
+
+    classes.swap(normalized);
+}
+}
 
 std::vector<std::string> Config::splitString(const std::string& str, char delimiter)
 {
@@ -83,6 +153,7 @@ bool Config::loadConfig(const std::string& filename)
         predictionInterval = 0.01f;
         prediction_futurePositions = 20;
         draw_futurePositions = true;
+        moving_target_assist_enabled = true;
 
         snapRadius = 1.5f;
         nearRadius = 25.0f;
@@ -99,6 +170,18 @@ bool Config::loadConfig(const std::string& filename)
         wind_W = 15.0f;
         wind_M = 10.0f;
         wind_D = 8.0f;
+
+        // Humanized mouse
+        human_mouse_enabled = false;
+        human_reaction_base_ms = 120.0f;
+        human_reaction_jitter_ms = 35.0f;
+        human_step_interval_ms = 8.0f;
+        human_step_jitter_ms = 2.5f;
+        human_burst_min_ms = 18.0f;
+        human_burst_max_ms = 46.0f;
+        human_curve_strength = 0.18f;
+        human_overshoot_probability = 0.20f;
+        human_overshoot_ratio = 0.06f;
 
         // Arduino
         arduino_baudrate = 115200;
@@ -121,6 +204,11 @@ bool Config::loadConfig(const std::string& filename)
         // Mouse shooting
         auto_shoot = false;
         bScope_multiplier = 1.0f;
+        auto_shoot_delay_index = kMinAutoShootDelayIndex;
+        auto_shoot_first_delay_ms = 0.0f;
+        auto_shoot_hold_ms = 0.0f;
+        auto_shoot_interval_ms = 0.0f;
+        auto_quick_stop = false;
 
         // AI
 #ifdef USE_CUDA
@@ -240,6 +328,7 @@ bool Config::loadConfig(const std::string& filename)
         // Classes
         class_player = 0;
         class_head = 1;
+        target_class_priority = { class_player, class_head };
 
         // Debug
         show_window = true;
@@ -257,6 +346,7 @@ bool Config::loadConfig(const std::string& filename)
         uni.pitch = uni.yaw;
         uni.fovScaled = false;
         uni.baseFOV = 0.0;
+        uni.maxFrameMovePx = kMaxFrameMovePx;
         game_profiles[uni.name] = uni;
         active_game = uni.name;
 
@@ -317,6 +407,8 @@ bool Config::loadConfig(const std::string& filename)
             gp.pitch = parts.size() > 2 ? std::stod(parts[2]) : gp.yaw;
             gp.fovScaled = parts.size() > 3 && (parts[3] == "true" || parts[3] == "1");
             gp.baseFOV = parts.size() > 4 ? std::stod(parts[4]) : 0.0;
+            gp.maxFrameMovePx = parts.size() > 5 ? std::stoi(parts[5]) : kMaxFrameMovePx;
+            gp.maxFrameMovePx = std::clamp(gp.maxFrameMovePx, kMinFrameMovePx, kMaxFrameMovePx);
 
             game_profiles[name] = gp;
         }
@@ -336,6 +428,7 @@ bool Config::loadConfig(const std::string& filename)
         uni.pitch = uni.yaw;
         uni.fovScaled = false;
         uni.baseFOV = 0.0;
+        uni.maxFrameMovePx = kMaxFrameMovePx;
         game_profiles[uni.name] = uni;
     }
 
@@ -379,6 +472,7 @@ bool Config::loadConfig(const std::string& filename)
     predictionInterval = (float)get_double("predictionInterval", 0.01);
     prediction_futurePositions = get_long("prediction_futurePositions", 20);
     draw_futurePositions = get_bool("draw_futurePositions", true);
+    moving_target_assist_enabled = get_bool("moving_target_assist_enabled", true);
     
     snapRadius = (float)get_double("snapRadius", 1.5);
     nearRadius = (float)get_double("nearRadius", 25.0);
@@ -395,6 +489,18 @@ bool Config::loadConfig(const std::string& filename)
     wind_W = (float)get_double("wind_W", 15.0f);
     wind_M = (float)get_double("wind_M", 10.0f);
     wind_D = (float)get_double("wind_D", 8.0f);
+
+    // Humanized mouse
+    human_mouse_enabled = get_bool("human_mouse_enabled", false);
+    human_reaction_base_ms = (float)get_double("human_reaction_base_ms", 120.0f);
+    human_reaction_jitter_ms = (float)get_double("human_reaction_jitter_ms", 35.0f);
+    human_step_interval_ms = (float)get_double("human_step_interval_ms", 8.0f);
+    human_step_jitter_ms = (float)get_double("human_step_jitter_ms", 2.5f);
+    human_burst_min_ms = (float)get_double("human_burst_min_ms", 18.0f);
+    human_burst_max_ms = (float)get_double("human_burst_max_ms", 46.0f);
+    human_curve_strength = (float)get_double("human_curve_strength", 0.18f);
+    human_overshoot_probability = (float)get_double("human_overshoot_probability", 0.20f);
+    human_overshoot_ratio = (float)get_double("human_overshoot_ratio", 0.06f);
 
     // Arduino
     arduino_baudrate = get_long("arduino_baudrate", 115200);
@@ -417,6 +523,15 @@ bool Config::loadConfig(const std::string& filename)
     // Mouse shooting
     auto_shoot = get_bool("auto_shoot", false);
     bScope_multiplier = (float)get_double("bScope_multiplier", 1.2);
+    auto_shoot_delay_index = get_long("auto_shoot_delay_index", kMinAutoShootDelayIndex);
+    auto_shoot_delay_index = std::clamp(auto_shoot_delay_index, kMinAutoShootDelayIndex, kMaxAutoShootDelayIndex);
+    auto_shoot_first_delay_ms = (float)get_double("auto_shoot_first_delay_ms", 0.0);
+    auto_shoot_hold_ms = (float)get_double("auto_shoot_hold_ms", 0.0);
+    auto_shoot_interval_ms = (float)get_double("auto_shoot_interval_ms", 0.0);
+    auto_quick_stop = get_bool("auto_quick_stop", false);
+    auto_shoot_first_delay_ms = std::clamp(auto_shoot_first_delay_ms, 0.0f, 1000.0f);
+    auto_shoot_hold_ms = std::clamp(auto_shoot_hold_ms, 0.0f, 1000.0f);
+    auto_shoot_interval_ms = std::clamp(auto_shoot_interval_ms, 0.0f, 1000.0f);
 
     // AI
 #ifdef USE_CUDA
@@ -574,6 +689,8 @@ bool Config::loadConfig(const std::string& filename)
     // Classes
     class_player = get_long("class_player", 0);
     class_head = get_long("class_head", 1);
+    target_class_priority = parseIntListValue(get_string("target_class_priority", ""));
+    normalizeTargetClassPriority();
 
     // Debug window
     show_window = get_bool("show_window", true);
@@ -586,6 +703,8 @@ bool Config::loadConfig(const std::string& filename)
 
 bool Config::saveConfig(const std::string& filename)
 {
+    normalizeTargetClassPriority();
+
     std::string target = filename.empty() ? "config.ini" : filename;
     if (target == "config.ini" && !config_path.empty())
     {
@@ -638,6 +757,7 @@ bool Config::saveConfig(const std::string& filename)
         << "predictionInterval = " << predictionInterval << "\n"
         << "prediction_futurePositions = " << prediction_futurePositions << "\n"
         << "draw_futurePositions = " << (draw_futurePositions ? "true" : "false") << "\n"
+        << "moving_target_assist_enabled = " << (moving_target_assist_enabled ? "true" : "false") << "\n"
 
         << "snapRadius = " << snapRadius << "\n"
         << "nearRadius = " << nearRadius << "\n"
@@ -659,6 +779,19 @@ bool Config::saveConfig(const std::string& filename)
         << "wind_W = " << wind_W << "\n"
         << "wind_M = " << wind_M << "\n"
         << "wind_D = " << wind_D << "\n\n";
+
+    file << "# Humanized mouse\n"
+        << "human_mouse_enabled = " << (human_mouse_enabled ? "true" : "false") << "\n"
+        << std::fixed << std::setprecision(2)
+        << "human_reaction_base_ms = " << human_reaction_base_ms << "\n"
+        << "human_reaction_jitter_ms = " << human_reaction_jitter_ms << "\n"
+        << "human_step_interval_ms = " << human_step_interval_ms << "\n"
+        << "human_step_jitter_ms = " << human_step_jitter_ms << "\n"
+        << "human_burst_min_ms = " << human_burst_min_ms << "\n"
+        << "human_burst_max_ms = " << human_burst_max_ms << "\n"
+        << "human_curve_strength = " << human_curve_strength << "\n"
+        << "human_overshoot_probability = " << human_overshoot_probability << "\n"
+        << "human_overshoot_ratio = " << human_overshoot_ratio << "\n\n";
 
     // Arduino
     file << "# Arduino\n"
@@ -685,7 +818,12 @@ bool Config::saveConfig(const std::string& filename)
     file << "# Mouse shooting\n"
         << "auto_shoot = " << (auto_shoot ? "true" : "false") << "\n"
         << std::fixed << std::setprecision(1)
-        << "bScope_multiplier = " << bScope_multiplier << "\n\n";
+        << "bScope_multiplier = " << bScope_multiplier << "\n"
+        << "auto_shoot_delay_index = " << auto_shoot_delay_index << "\n"
+        << "auto_shoot_first_delay_ms = " << auto_shoot_first_delay_ms << "\n"
+        << "auto_shoot_hold_ms = " << auto_shoot_hold_ms << "\n"
+        << "auto_shoot_interval_ms = " << auto_shoot_interval_ms << "\n"
+        << "auto_quick_stop = " << (auto_quick_stop ? "true" : "false") << "\n\n";
 
     // AI
     file << "# AI\n"
@@ -808,7 +946,8 @@ bool Config::saveConfig(const std::string& filename)
     // Classes
     file << "# Custom Classes\n"
         << "class_player = " << class_player << "\n"
-        << "class_head = " << class_head << "\n\n";
+        << "class_head = " << class_head << "\n"
+        << "target_class_priority = " << joinIntListValue(target_class_priority) << "\n\n";
 
     // Debug
     file << "# Debug\n"
@@ -825,16 +964,46 @@ bool Config::saveConfig(const std::string& filename)
     for (auto& kv : game_profiles)
     {
         auto & gp = kv.second;
+        gp.maxFrameMovePx = std::clamp(gp.maxFrameMovePx, kMinFrameMovePx, kMaxFrameMovePx);
         file << gp.name << " = "
-             << gp.sens << "," << gp.yaw;
-        file << "," << gp.pitch;
-        if (gp.fovScaled)
-            file << ",true," << gp.baseFOV;
-        file << "\n";
+             << gp.sens << "," << gp.yaw
+             << "," << gp.pitch
+             << "," << (gp.fovScaled ? "true" : "false")
+             << "," << gp.baseFOV
+             << "," << gp.maxFrameMovePx
+             << "\n";
     }
 
     file.close();
     return true;
+}
+
+void Config::normalizeTargetClassPriority()
+{
+    normalizeTargetClassPriorityVector(target_class_priority, class_player, class_head);
+}
+
+int Config::targetClassPriorityIndex(int classId, bool disableHeadshot) const
+{
+    const int kNotFound = (std::numeric_limits<int>::max)();
+    int filteredIndex = 0;
+    for (int configuredClass : target_class_priority)
+    {
+        if (disableHeadshot && configuredClass == class_head)
+            continue;
+
+        if (configuredClass == classId)
+            return filteredIndex;
+
+        ++filteredIndex;
+    }
+
+    return kNotFound;
+}
+
+bool Config::isTargetClassEnabled(int classId, bool disableHeadshot) const
+{
+    return targetClassPriorityIndex(classId, disableHeadshot) != (std::numeric_limits<int>::max)();
 }
 
 const Config::GameProfile& Config::currentProfile() const
@@ -842,6 +1011,23 @@ const Config::GameProfile& Config::currentProfile() const
     auto it = game_profiles.find(active_game);
     if (it != game_profiles.end()) return it->second;
     throw std::runtime_error("Active game profile not found: " + active_game);
+}
+
+int Config::currentMaxFrameMovePx() const
+{
+    return std::clamp(currentProfile().maxFrameMovePx, kMinFrameMovePx, kMaxFrameMovePx);
+}
+
+void Config::clampControlFrameMove(double& deltaX, double& deltaY, double extraMovePx) const
+{
+    const double maxMovePx = static_cast<double>(currentMaxFrameMovePx()) + std::clamp(extraMovePx, 0.0, 160.0);
+    const double magnitude = std::hypot(deltaX, deltaY);
+    if (magnitude < 1e-8 || magnitude <= maxMovePx)
+        return;
+
+    const double scale = maxMovePx / magnitude;
+    deltaX *= scale;
+    deltaY *= scale;
 }
 
 std::pair<double, double> Config::degToCounts(double degX, double degY, double fovNow) const

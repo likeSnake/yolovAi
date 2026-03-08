@@ -26,24 +26,24 @@ float prev_easynorecoilstrength = config.easynorecoilstrength;
 
 void draw_target()
 {
-    if (OverlayUI::BeginSection("Targeting", "target_section_targeting"))
+    if (OverlayUI::BeginSection("瞄准目标", "target_section_targeting"))
     {
-        ImGui::Checkbox("Disable Headshot", &config.disable_headshot);
-        ImGui::Checkbox("Auto Aim", &config.auto_aim);
+        ImGui::Checkbox("禁用爆头", &config.disable_headshot);
+        ImGui::Checkbox("自动瞄准", &config.auto_aim);
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Offsets", "target_section_offsets"))
+    if (OverlayUI::BeginSection("偏移设置", "target_section_offsets"))
     {
-        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Arrow keys: Adjust body offset");
-        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Shift+Arrow keys: Adjust head offset");
+        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "方向键：调整身体偏移");
+        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Shift + 方向键：调整头部偏移");
 
-        ImGui::SliderFloat("Approximate Body Y Offset", &config.body_y_offset, 0.0f, 1.0f, "%.2f");
-        ImGui::SliderFloat("Approximate Head Y Offset", &config.head_y_offset, 0.0f, 1.0f, "%.2f");
+        ImGui::SliderFloat("身体 Y 偏移估算", &config.body_y_offset, 0.0f, 1.0f, "%.2f");
+        ImGui::SliderFloat("头部 Y 偏移估算", &config.head_y_offset, 0.0f, 1.0f, "%.2f");
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Preview", "target_section_preview"))
+    if (OverlayUI::BeginSection("预览", "target_section_preview"))
     {
         if (bodyTexture)
         {
@@ -68,14 +68,14 @@ void draw_target()
             ImVec2 head_line_end = ImVec2(image_pos.x + image_size.x, head_line_y);
             draw_list->AddLine(head_line_start, head_line_end, IM_COL32(0, 255, 0, 255), 2.0f);
 
-            draw_list->AddText(ImVec2(body_line_end.x + 5, body_line_y - 7), IM_COL32(255, 0, 0, 255), "Body");
-            draw_list->AddText(ImVec2(head_line_end.x + 5, head_line_y - 7), IM_COL32(0, 255, 0, 255), "Head");
+            draw_list->AddText(ImVec2(body_line_end.x + 5, body_line_y - 7), IM_COL32(255, 0, 0, 255), "身体");
+            draw_list->AddText(ImVec2(head_line_end.x + 5, head_line_y - 7), IM_COL32(0, 255, 0, 255), "头部");
         }
         else
         {
-            ImGui::Text("Image not found!");
+            ImGui::Text("未找到预览图片！");
         }
-        ImGui::Text("Note: There is a different value for each game, as the sizes of the player models may vary.");
+        ImGui::Text("注意：不同游戏的人物模型大小不同，因此该数值需要分别调整。\n");
         OverlayUI::EndSection();
     }
 

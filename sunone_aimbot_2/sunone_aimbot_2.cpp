@@ -911,18 +911,20 @@ static void aim_sim_step(AimSimulationState& s, double dtSec, int panelW, int pa
         const double degPerPxY = static_cast<double>(config.fovY) / static_cast<double>(detRes);
         const double maxDistanceCtrl = std::hypot(static_cast<double>(detRes), static_cast<double>(detRes)) * 0.5;
         const double speed = aim_sim_calculate_speed_multiplier(distancePx, maxDistanceCtrl);
-        const auto countsPair = config.degToCounts(offsetX * degPerPxX, offsetY * degPerPxY, config.fovX);
 
         double corr = 1.0;
         const double fps = 1.0 / std::max(1e-8, dtSec);
         if (fps > 30.0)
             corr = 30.0 / fps;
 
-        const double moveX = countsPair.first * speed * corr;
-        const double moveY = countsPair.second * speed * corr;
+        double moveCtrlX = offsetX * speed * corr;
+        double moveCtrlY = offsetY * speed * corr;
+        config.clampControlFrameMove(moveCtrlX, moveCtrlY);
 
-        const int mx = static_cast<int>(moveX);
-        const int my = static_cast<int>(moveY);
+        const auto countsPair = config.degToCounts(moveCtrlX * degPerPxX, moveCtrlY * degPerPxY, config.fovX);
+
+        const int mx = static_cast<int>(countsPair.first);
+        const int my = static_cast<int>(countsPair.second);
         aim_sim_enqueue_relative_path(s, s.simTimeSec + inputMs * 0.001, mx, my);
     }
 
@@ -1087,26 +1089,26 @@ static void draw_aim_sim_panel(
     float ty = fy + 8.0f;
     const float step = 17.0f;
 
-    overlay->AddText(tx, ty, L"Aim Simulation", 16.0f, ARGB(245, 230, 235, 245));
+    overlay->AddText(tx, ty, L"瞄准模拟", 16.0f, ARGB(245, 230, 235, 245));
     ty += step;
 
     wchar_t line[256]{};
     const double simFps = 1.0 / std::max(1e-6, s.lastFrameDtSec);
-    swprintf_s(line, L"FPS %.1f (range %d..%d)", simFps, config.aim_sim_fps_min, config.aim_sim_fps_max);
+    swprintf_s(line, L"FPS %.1f（范围 %d..%d）", simFps, config.aim_sim_fps_min, config.aim_sim_fps_max);
     overlay->AddText(tx, ty, line, 14.0f, ARGB(220, 210, 220, 230));
     ty += step;
 
-    swprintf_s(line, L"Delay %.1f ms (cap %.1f + inf %.1f + in %.1f + extra %.1f)",
+    swprintf_s(line, L"延迟 %.1f ms（捕获 %.1f + 推理 %.1f + 输入 %.1f + 额外 %.1f）",
         s.usedTotalDelayMs, s.usedCaptureDelayMs, s.usedInferenceDelayMs, s.usedInputDelayMs, s.usedExtraDelayMs);
     overlay->AddText(tx, ty, line, 14.0f, ARGB(220, 210, 220, 230));
     ty += step;
 
-    swprintf_s(line, L"Target speed %.0f px/s | Error %.1f px",
+    swprintf_s(line, L"目标速度 %.0f px/s | 误差 %.1f px",
         aim_sim_vec_len(s.targetVel), s.lastErrorPx);
     overlay->AddText(tx, ty, line, 14.0f, ARGB(220, 210, 220, 230));
     ty += step;
 
-    swprintf_s(line, L"Move counts dx=%d dy=%d", s.lastMoveX, s.lastMoveY);
+    swprintf_s(line, L"移动量 dx=%d dy=%d", s.lastMoveX, s.lastMoveY);
     overlay->AddText(tx, ty, line, 14.0f, ARGB(220, 210, 220, 230));
 }
 
@@ -1153,7 +1155,7 @@ void createInputDevices()
             arduinoSerial = new Arduino(config.arduino_port, config.arduino_baudrate);
             if (!arduinoSerial || !arduinoSerial->isOpen())
             {
-                SetInputWarning("Arduino not connected. Continuing with UI; input will fall back to Win32 until the device is available.");
+                SetInputWarning("Arduino 未连接。界面仍可继续使用；在设备可用前，输入会回退到 Win32。\n");
                 std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
             }
         }
@@ -1163,7 +1165,7 @@ void createInputDevices()
             gHub = new GhubMouse();
             if (!gHub->mouse_xy(0, 0))
             {
-                SetInputWarning("GHub mouse could not be opened. Continuing with UI; input will fall back to Win32.");
+                SetInputWarning("无法打开 GHub 鼠标。界面仍可继续使用；输入会回退到 Win32。\n");
                 std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
                 delete gHub;
                 gHub = nullptr;
@@ -1175,7 +1177,7 @@ void createInputDevices()
             kmboxNetSerial = new KmboxNetConnection(config.kmbox_net_ip, config.kmbox_net_port, config.kmbox_net_uuid);
             if (!kmboxNetSerial->isOpen())
             {
-                SetInputWarning("KMBOX_NET not connected. Continuing with UI; input will fall back to Win32 until the device is available.");
+                SetInputWarning("KMBOX_NET 未连接。界面仍可继续使用；在设备可用前，输入会回退到 Win32。\n");
                 std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
                 delete kmboxNetSerial; kmboxNetSerial = nullptr;
             }
@@ -1185,14 +1187,14 @@ void createInputDevices()
             std::cout << "[Mouse] Using KMBOX_A input." << std::endl;
             if (config.kmbox_a_pidvid.empty())
             {
-                SetInputWarning("KMBOX_A PIDVID is empty. Continuing with UI; input will fall back to Win32.");
+                SetInputWarning("KMBOX_A 的 PIDVID 为空。界面仍可继续使用；输入会回退到 Win32。\n");
                 std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
                 return;
             }
             kmboxASerial = new KmboxAConnection(config.kmbox_a_pidvid);
             if (!kmboxASerial->isOpen())
             {
-                SetInputWarning("KMBOX_A not connected. Continuing with UI; input will fall back to Win32 until the device is available.");
+                SetInputWarning("KMBOX_A 未连接。界面仍可继续使用；在设备可用前，输入会回退到 Win32。\n");
                 std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
                 delete kmboxASerial;
                 kmboxASerial = nullptr;
@@ -1204,7 +1206,7 @@ void createInputDevices()
             makcuSerial = new MakcuConnection(config.makcu_port, config.makcu_baudrate);
             if (!makcuSerial->isOpen())
             {
-                SetInputWarning("Makcu not connected. Continuing with UI; input will fall back to Win32 until the device is available.");
+                SetInputWarning("Makcu 未连接。界面仍可继续使用；在设备可用前，输入会回退到 Win32。\n");
                 std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
                 delete makcuSerial;
                 makcuSerial = nullptr;
@@ -1217,12 +1219,12 @@ void createInputDevices()
     }
     catch (const std::exception& e)
     {
-        SetInputWarning(std::string("Input device initialization failed: ") + e.what() + ". Continuing with UI; input will fall back to Win32.");
+        SetInputWarning(std::string("输入设备初始化失败：") + e.what() + "。界面仍可继续使用；输入会回退到 Win32。\n");
         std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
     }
     catch (...)
     {
-        SetInputWarning("Input device initialization failed with an unknown error. Continuing with UI; input will fall back to Win32.");
+        SetInputWarning("输入设备初始化失败，原因未知。界面仍可继续使用；输入会回退到 Win32。\n");
         std::cerr << "[Input] Warning: " << GetInputWarning() << std::endl;
     }
 }
@@ -1285,12 +1287,16 @@ void mouseThreadFunction(MouseThread& mouseThread)
     std::vector<int> classes;
     MultiTargetTracker targetTracker;
     std::optional<AimbotTarget> activeTarget;
+    double activeTargetVelocityX = 0.0;
+    double activeTargetVelocityY = 0.0;
+    bool activeTargetObservedThisFrame = false;
     auto lastTrackerUpdate = std::chrono::steady_clock::time_point::min();
 
     while (!shouldExit)
     {
         bool hasNewDetection = false;
         bool hasAimObservation = false;
+        bool hasVisualObservation = false;
 
         {
             std::unique_lock<std::mutex> lock(detectionBuffer.mutex);
@@ -1329,7 +1335,12 @@ void mouseThreadFunction(MouseThread& mouseThread)
                     config.maxSpeedMultiplier,
                     config.predictionInterval,
                     config.auto_shoot,
-                    config.bScope_multiplier
+                    config.bScope_multiplier,
+                    config.auto_shoot_delay_index,
+                    config.auto_shoot_first_delay_ms,
+                    config.auto_shoot_hold_ms,
+                    config.auto_shoot_interval_ms,
+                    config.auto_quick_stop
                 );
             }
             targetTracker.reset();
@@ -1344,6 +1355,9 @@ void mouseThreadFunction(MouseThread& mouseThread)
         if (!inferenceEnabled.load())
         {
             activeTarget.reset();
+            activeTargetVelocityX = 0.0;
+            activeTargetVelocityY = 0.0;
+            activeTargetObservedThisFrame = false;
             mouseThread.clearFuturePositions();
             mouseThread.setTargetDetected(false);
             mouseThread.clearQueuedMoves();
@@ -1357,6 +1371,7 @@ void mouseThreadFunction(MouseThread& mouseThread)
 
         if (hasNewDetection)
         {
+            const bool movingTargetAssistEnabled = config.moving_target_assist_enabled;
             targetTracker.update(
                 boxes,
                 classes,
@@ -1373,11 +1388,19 @@ void mouseThreadFunction(MouseThread& mouseThread)
             }
 
             LockedTargetInfo lockInfo;
-            if (targetTracker.getLockedTarget(lockInfo) && lockInfo.observedThisFrame)
+            if (targetTracker.getLockedTarget(lockInfo) &&
+                (movingTargetAssistEnabled || lockInfo.observedThisFrame))
             {
                 activeTarget = lockInfo.target;
+                activeTargetVelocityX = lockInfo.velocityX;
+                activeTargetVelocityY = lockInfo.velocityY;
+                activeTargetObservedThisFrame = lockInfo.observedThisFrame;
                 hasAimObservation = true;
-                mouseThread.setLastTargetTime(std::chrono::steady_clock::now());
+                hasVisualObservation = lockInfo.observedThisFrame;
+                if (lockInfo.observedThisFrame)
+                {
+                    mouseThread.setLastTargetTime(std::chrono::steady_clock::now());
+                }
                 mouseThread.setTargetDetected(true);
 
                 auto futurePositions = mouseThread.predictFuturePositions(
@@ -1390,6 +1413,9 @@ void mouseThreadFunction(MouseThread& mouseThread)
             else
             {
                 activeTarget.reset();
+                activeTargetVelocityX = 0.0;
+                activeTargetVelocityY = 0.0;
+                activeTargetObservedThisFrame = false;
                 mouseThread.clearFuturePositions();
                 mouseThread.setTargetDetected(false);
                 mouseThread.clearQueuedMoves();
@@ -1398,11 +1424,28 @@ void mouseThreadFunction(MouseThread& mouseThread)
 
         if (activeTarget)
         {
-            const int fps = std::max(1, captureFps.load());
-            const int staleMs = std::clamp(2000 / fps, 25, 180);
+            const bool movingTargetAssistEnabled = config.moving_target_assist_enabled;
+            const int staleMs = [&]() -> int
+            {
+                const double fps = std::max(1, captureFps.load());
+                if (!movingTargetAssistEnabled)
+                {
+                    return std::clamp(static_cast<int>(std::lround(2000.0 / fps)), 25, 180);
+                }
+
+                const double captureFrameMs = 1000.0 / static_cast<double>(fps);
+                const double inferenceMs = aim_sim_get_live_inference_ms();
+                return std::clamp(
+                    static_cast<int>(std::lround(std::max(captureFrameMs * 3.0, inferenceMs * 2.5 + 20.0))),
+                    50,
+                    250);
+            }();
             if (std::chrono::steady_clock::now() - lastTrackerUpdate > std::chrono::milliseconds(staleMs))
             {
                 activeTarget.reset();
+                activeTargetVelocityX = 0.0;
+                activeTargetVelocityY = 0.0;
+                activeTargetObservedThisFrame = false;
                 mouseThread.clearFuturePositions();
                 mouseThread.setTargetDetected(false);
                 mouseThread.clearQueuedMoves();
@@ -1411,13 +1454,31 @@ void mouseThreadFunction(MouseThread& mouseThread)
 
         if (aiming)
         {
+            if (config.auto_shoot)
+            {
+                mouseThread.tickAutoShoot();
+            }
+
             if (activeTarget && hasAimObservation)
             {
-                mouseThread.moveMousePivot(activeTarget->pivotX, activeTarget->pivotY);
+                mouseThread.moveMousePivot(
+                    activeTarget->pivotX,
+                    activeTarget->pivotY,
+                    activeTargetVelocityX,
+                    activeTargetVelocityY,
+                    config.moving_target_assist_enabled,
+                    activeTargetObservedThisFrame);
 
                 if (config.auto_shoot)
                 {
-                    mouseThread.pressMouse(*activeTarget);
+                    if (hasVisualObservation)
+                    {
+                        mouseThread.pressMouse(*activeTarget);
+                    }
+                    else
+                    {
+                        mouseThread.releaseMouse();
+                    }
                 }
             }
             else
@@ -1425,11 +1486,10 @@ void mouseThreadFunction(MouseThread& mouseThread)
                 if (!activeTarget)
                 {
                     mouseThread.clearQueuedMoves();
-                }
-
-                if (config.auto_shoot)
-                {
-                    mouseThread.releaseMouse();
+                    if (config.auto_shoot)
+                    {
+                        mouseThread.releaseMouse();
+                    }
                 }
             }
         }
@@ -1606,7 +1666,7 @@ static void gameOverlayRenderLoop()
                 if (fsErr)
                 {
                     g_iconImageId = 0;
-                    g_iconLastError = "[GameOverlay] Failed to read icon path: " + g_lastIconPath + " (" + fsErr.message() + ")";
+                    g_iconLastError = "[游戏叠加] 读取图标路径失败：" + g_lastIconPath + "（" + fsErr.message() + "）";
                     std::cerr << g_iconLastError << std::endl;
                 }
                 else if (hasFile)
@@ -1619,7 +1679,7 @@ static void gameOverlayRenderLoop()
                     if (!IsValidImageFile(wpath, iw, ih, verr))
                     {
                         g_iconImageId = 0;
-                        g_iconLastError = "[GameOverlay] Invalid image '" + g_lastIconPath + "': " + verr;
+                        g_iconLastError = "[游戏叠加] 无效图片“" + g_lastIconPath + "”：" + verr;
                         std::cerr << g_iconLastError << std::endl;
                     }
                     else
@@ -1635,20 +1695,20 @@ static void gameOverlayRenderLoop()
                             else
                             {
                                 g_iconImageId = 0;
-                                g_iconLastError = "[GameOverlay] Failed to load icon (loader returned 0): " + g_lastIconPath;
+                                g_iconLastError = "[游戏叠加] 加载图标失败（加载器返回 0）：" + g_lastIconPath;
                                 std::cerr << g_iconLastError << std::endl;
                             }
                         }
                         catch (const std::exception& e)
                         {
                             g_iconImageId = 0;
-                            g_iconLastError = std::string("[GameOverlay] Exception while loading icon: ") + e.what();
+                            g_iconLastError = std::string("[游戏叠加] 加载图标时发生异常：") + e.what();
                             std::cerr << g_iconLastError << std::endl;
                         }
                         catch (...)
                         {
                             g_iconImageId = 0;
-                            g_iconLastError = "[GameOverlay] Unknown exception while loading icon.";
+                            g_iconLastError = "[游戏叠加] 加载图标时发生未知异常。";
                             std::cerr << g_iconLastError << std::endl;
                         }
                     }
@@ -1656,7 +1716,7 @@ static void gameOverlayRenderLoop()
                 else
                 {
                     g_iconImageId = 0;
-                    g_iconLastError = "[GameOverlay] Icon file not found: " + g_lastIconPath;
+                    g_iconLastError = "[游戏叠加] 未找到图标文件：" + g_lastIconPath;
                     std::cerr << g_iconLastError << std::endl;
                 }
             }
@@ -2123,7 +2183,7 @@ static void gameOverlayRenderLoop()
             gameOverlayPtr->AddText(
                 static_cast<float>(baseX) + 8.0f,
                 static_cast<float>(baseY + regionH) - 22.0f,
-                L"Wind tail",
+                L"风力轨迹",
                 14.0f,
                 ARGB(210, 120, 230, 255)
             );
@@ -2287,12 +2347,12 @@ int main()
             int runtime_minor = (cuda_runtime_version % 1000) / 10;
             std::cerr << "[MAIN] CUDA " << required_major << "." << required_minor
                 << " required. Detected " << runtime_major << "." << runtime_minor << "." << std::endl;
-            const wchar_t* title = L"CUDA Update Required";
+            const wchar_t* title = L"需要更新 CUDA";
             std::wstring message =
-                L"An outdated CUDA version was detected. "
-                L"Please update your graphics drivers to the latest version "
-                L"and install CUDA 13.1.\n\n"
-                L"The program will now attempt to continue.";
+                L"检测到 CUDA 版本过旧。"
+                L"请将显卡驱动更新到最新版本，"
+                L"并安装 CUDA 13.1。\n\n"
+                L"程序现在会尝试继续运行。";
             MessageBoxW(nullptr, message.c_str(), title, MB_OK | MB_ICONWARNING);
         }
 
@@ -2388,6 +2448,11 @@ int main()
             config.predictionInterval,
             config.auto_shoot,
             config.bScope_multiplier,
+            config.auto_shoot_delay_index,
+            config.auto_shoot_first_delay_ms,
+            config.auto_shoot_hold_ms,
+            config.auto_shoot_interval_ms,
+            config.auto_quick_stop,
             arduinoSerial,
             gHub,
             kmboxASerial,

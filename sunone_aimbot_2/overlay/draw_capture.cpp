@@ -50,10 +50,10 @@ void draw_capture_settings()
         if (config.detection_resolution == allowed_resolutions[i])
             current_resolution_idx = i;
 
-    if (OverlayUI::BeginSection("General Capture", "capture_section_general"))
+    if (OverlayUI::BeginSection("常规捕获", "capture_section_general"))
     {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Detection Resolution");
+        ImGui::TextUnformatted("检测分辨率");
         ImGui::SameLine(0.0f, 8.0f);
         ImGui::SetNextItemWidth(CaptureCompactComboWidth());
         if (ImGui::Combo("##capture_detection_resolution", &current_resolution_idx, "160\0""320\0""640\0"))
@@ -70,12 +70,17 @@ void draw_capture_settings()
                 config.maxSpeedMultiplier,
                 config.predictionInterval,
                 config.auto_shoot,
-                config.bScope_multiplier);
+                config.bScope_multiplier,
+                config.auto_shoot_delay_index,
+                config.auto_shoot_first_delay_ms,
+                config.auto_shoot_hold_ms,
+                config.auto_shoot_interval_ms,
+                config.auto_quick_stop);
             OverlayConfig_MarkDirty();
         }
 
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Capture FPS");
+        ImGui::TextUnformatted("捕获 FPS");
         ImGui::SameLine(0.0f, 8.0f);
         ImGui::SetNextItemWidth(CaptureCompactComboWidth());
         if (ImGui::SliderInt("##capture_fps_slider", &config.capture_fps, 0, 240))
@@ -87,17 +92,17 @@ void draw_capture_settings()
         if (config.capture_fps == 0)
         {
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(255, 0, 0, 255), "-> Disabled");
+            ImGui::TextColored(ImVec4(255, 0, 0, 255), "-> 已禁用");
         }
 
         if (config.capture_fps == 0 || config.capture_fps >= 61)
         {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 260.0f);
-            ImGui::TextColored(ImVec4(255, 255, 0, 255), "WARNING: High FPS can reduce performance.");
+            ImGui::TextColored(ImVec4(255, 255, 0, 255), "警告：过高的 FPS 可能降低性能。\n");
             ImGui::PopTextWrapPos();
         }
 
-        if (ImGui::Checkbox("Circle mask", &config.circle_mask))
+        if (ImGui::Checkbox("圆形遮罩", &config.circle_mask))
         {
             OverlayConfig_MarkDirty();
         }
@@ -111,7 +116,7 @@ void draw_capture_settings()
                 ImGui::BeginDisabled();
             }
 
-            if (ImGui::Checkbox("Use CUDA Direct Capture", &config.capture_use_cuda))
+            if (ImGui::Checkbox("使用 CUDA 直连捕获", &config.capture_use_cuda))
             {
                 OverlayConfig_MarkDirty();
             }
@@ -119,18 +124,13 @@ void draw_capture_settings()
             if (!cudaCaptureAvailable)
             {
                 ImGui::EndDisabled();
-                ImGui::TextDisabled("Available only with duplication_api.");
+                ImGui::TextDisabled("仅在 duplication_api 模式下可用。\n");
             }
         }
 #endif
 
         std::vector<std::string> captureMethodOptions = { "duplication_api", "winrt", "virtual_camera", "udp_capture" };
-        std::vector<const char*> captureMethodItems;
-
-        for (const auto& option : captureMethodOptions)
-        {
-            captureMethodItems.push_back(option.c_str());
-        }
+        std::vector<const char*> captureMethodItems = { "桌面复制", "WinRT", "虚拟摄像头", "UDP 捕获" };
 
         int currentcaptureMethodIndex = 0;
         for (size_t i = 0; i < captureMethodOptions.size(); ++i)
@@ -143,7 +143,7 @@ void draw_capture_settings()
         }
 
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Capture method");
+        ImGui::TextUnformatted("捕获方式");
         ImGui::SameLine(0.0f, 8.0f);
         ImGui::SetNextItemWidth(CaptureCompactComboWidth());
         if (ImGui::Combo("##capture_method", &currentcaptureMethodIndex, captureMethodItems.data(), static_cast<int>(captureMethodItems.size())))
@@ -160,22 +160,17 @@ void draw_capture_settings()
 
     if (config.capture_method == "winrt")
     {
-        if (OverlayUI::BeginSection("WinRT", "capture_section_winrt"))
+        if (OverlayUI::BeginSection("WinRT 捕获", "capture_section_winrt"))
         {
             {
                 std::vector<std::string> targetOptions = { "monitor", "window" };
+                const char* targetLabels[] = { "显示器", "窗口" };
                 int currentTargetIndex = (config.capture_target == "window") ? 1 : 0;
                 ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Capture target (WinRT)");
+                ImGui::TextUnformatted("WinRT 捕获目标");
                 ImGui::SameLine(0.0f, 8.0f);
                 ImGui::SetNextItemWidth(CaptureCompactComboWidth());
-                if (ImGui::Combo("##capture_target_winrt", &currentTargetIndex,
-                    [](void* data, int idx, const char** out_text) {
-                        const auto* v = static_cast<std::vector<std::string>*>(data);
-                        if (idx < 0 || idx >= (int)v->size()) return false;
-                        *out_text = v->at(idx).c_str();
-                        return true;
-                    }, (void*)&targetOptions, (int)targetOptions.size()))
+                if (ImGui::Combo("##capture_target_winrt", &currentTargetIndex, targetLabels, IM_ARRAYSIZE(targetLabels)))
                 {
                     config.capture_target = targetOptions[currentTargetIndex];
                     OverlayConfig_MarkDirty();
@@ -187,7 +182,7 @@ void draw_capture_settings()
             if (config.capture_target == "window")
             {
                 ImGui::Separator();
-                ImGui::TextUnformatted("Window Target");
+                ImGui::TextUnformatted("窗口目标");
 
                 static bool initTitle = false;
                 static char titleBuf[256];
@@ -200,9 +195,9 @@ void draw_capture_settings()
                     initTitle = true;
                 }
 
-                ImGui::InputText("Window title contains", titleBuf, IM_ARRAYSIZE(titleBuf));
+                ImGui::InputText("窗口标题包含", titleBuf, IM_ARRAYSIZE(titleBuf));
                 ImGui::SameLine();
-                if (ImGui::Button("Use Active Window"))
+                if (ImGui::Button("使用当前活动窗口"))
                 {
                     wchar_t wbuf[512]{};
                     HWND fg = ::GetForegroundWindow();
@@ -215,7 +210,7 @@ void draw_capture_settings()
                         memcpy(titleBuf, copy.c_str(), copy.size());
                     }
                 }
-                if (ImGui::Button("Apply Window Target"))
+                if (ImGui::Button("应用窗口目标"))
                 {
                     config.capture_window_title = titleBuf;
                     OverlayConfig_MarkDirty();
@@ -229,13 +224,13 @@ void draw_capture_settings()
                 ImGui::BeginDisabled();
             }
 
-            if (ImGui::Checkbox("Capture Borders", &config.capture_borders))
+            if (ImGui::Checkbox("捕获边框", &config.capture_borders))
             {
                 capture_borders_changed.store(true);
                 OverlayConfig_MarkDirty();
             }
 
-            if (ImGui::Checkbox("Capture Cursor", &config.capture_cursor))
+            if (ImGui::Checkbox("捕获鼠标指针", &config.capture_cursor))
             {
                 capture_cursor_changed.store(true);
                 OverlayConfig_MarkDirty();
@@ -252,20 +247,20 @@ void draw_capture_settings()
 
     if (config.capture_method == "duplication_api" || (config.capture_method == "winrt" && config.capture_target != "window"))
     {
-        if (OverlayUI::BeginSection("Monitor Capture", "capture_section_monitor"))
+        if (OverlayUI::BeginSection("显示器捕获", "capture_section_monitor"))
         {
             std::vector<std::string> monitorNames;
             int monitorCount = monitors;
             if (monitorCount <= 0)
             {
-                monitorNames.push_back("Monitor 1");
+                monitorNames.push_back("显示器 1");
                 monitorCount = 1;
             }
             else
             {
                 for (int i = 0; i < monitorCount; ++i)
                 {
-                    monitorNames.push_back("Monitor " + std::to_string(i + 1));
+                    monitorNames.push_back("显示器 " + std::to_string(i + 1));
                 }
             }
 
@@ -277,7 +272,7 @@ void draw_capture_settings()
 
             int selectedMonitor = std::clamp(config.monitor_idx, 0, monitorCount - 1);
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("Capture monitor");
+            ImGui::TextUnformatted("捕获显示器");
             ImGui::SameLine(0.0f, 8.0f);
             ImGui::SetNextItemWidth(CaptureCompactComboWidth());
             if (ImGui::Combo("##capture_monitor", &selectedMonitor, monitorItems.data(), static_cast<int>(monitorItems.size())))
@@ -293,12 +288,12 @@ void draw_capture_settings()
 
     if (config.capture_method == "virtual_camera")
     {
-        if (OverlayUI::BeginSection("Virtual Camera", "capture_section_virtual_camera"))
+        if (OverlayUI::BeginSection("虚拟摄像头", "capture_section_virtual_camera"))
         {
             ensureVirtualCamerasLoaded();
-            ImGui::Text("Select virtual camera:");
+            ImGui::Text("选择虚拟摄像头：");
 
-            ImGui::Text("Filter:");
+            ImGui::Text("筛选：");
             if (ImGui::InputText("##VCFilter", virtual_camera_filter_buf, IM_ARRAYSIZE(virtual_camera_filter_buf)))
             {
             }
@@ -346,24 +341,24 @@ void draw_capture_settings()
             }
             else
             {
-                ImGui::TextDisabled("No matching virtual cameras");
+                ImGui::TextDisabled("没有匹配的虚拟摄像头。\n");
             }
 
             ImGui::SameLine();
-            if (ImGui::Button("Refresh"))
+            if (ImGui::Button("刷新"))
             {
                 VirtualCameraCapture::ClearCachedCameraList();
                 virtual_cameras = VirtualCameraCapture::GetAvailableVirtualCameras(true);
                 virtual_camera_filter_buf[0] = '\0';
             }
 
-            if (ImGui::SliderInt("Virtual camera width", &config.virtual_camera_width, 128, 3840))
+            if (ImGui::SliderInt("虚拟摄像头宽度", &config.virtual_camera_width, 128, 3840))
             {
                 OverlayConfig_MarkDirty();
                 capture_method_changed.store(true);
             }
 
-            if (ImGui::SliderInt("Virtual camera heigth", &config.virtual_camera_heigth, 128, 2160))
+            if (ImGui::SliderInt("虚拟摄像头高度", &config.virtual_camera_heigth, 128, 2160))
             {
                 OverlayConfig_MarkDirty();
                 capture_method_changed.store(true);
@@ -375,7 +370,7 @@ void draw_capture_settings()
 
     if (config.capture_method == "udp_capture")
     {
-        if (OverlayUI::BeginSection("UDP Capture", "capture_section_udp"))
+        if (OverlayUI::BeginSection("UDP 捕获", "capture_section_udp"))
         {
             if (!udp_settings_init)
             {
@@ -388,9 +383,9 @@ void draw_capture_settings()
                 udp_settings_init = true;
             }
 
-            ImGui::InputText("UDP IP", udp_ip_buf, IM_ARRAYSIZE(udp_ip_buf));
-            ImGui::InputInt("UDP Port", &udp_port_buf);
-            if (ImGui::Button("Apply UDP Settings"))
+            ImGui::InputText("UDP 地址", udp_ip_buf, IM_ARRAYSIZE(udp_ip_buf));
+            ImGui::InputInt("UDP 端口", &udp_port_buf);
+            if (ImGui::Button("应用 UDP 设置"))
             {
                 udp_port_buf = std::clamp(udp_port_buf, 1, 65535);
                 config.udp_ip = udp_ip_buf;

@@ -31,6 +31,8 @@ struct LockedTargetInfo
     int trackId = -1;
     bool observedThisFrame = false;
     int missedFrames = 0;
+    double velocityX = 0.0;
+    double velocityY = 0.0;
     AimbotTarget target;
 };
 
@@ -69,6 +71,7 @@ private:
         cv::Rect2f box;
         cv::Point2f velocity = { 0.0f, 0.0f };
         int classId = -1;
+        int aimClassId = -1;
         int hits = 0;
         int missed = 0;
         bool observedThisFrame = false;
@@ -81,13 +84,14 @@ private:
     {
         cv::Rect2f box;
         int classId = -1;
+        int aimClassId = -1;
         double pivotX = 0.0;
         double pivotY = 0.0;
     };
 
     static float iou(const cv::Rect2f& a, const cv::Rect2f& b);
     int findTrackIndexById(int id) const;
-    int chooseBestTrack(int screenWidth, int screenHeight) const;
+    int chooseBestTrack(int screenWidth, int screenHeight, bool disableHeadshot) const;
     int allowedMissedFrames(const TrackState& t) const;
     void pruneDeadTracks();
 

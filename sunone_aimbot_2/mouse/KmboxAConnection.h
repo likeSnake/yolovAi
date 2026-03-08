@@ -18,6 +18,8 @@ public:
     void middleDown();
     void middleUp();
     void wheel(int delta);
+    void keyDown(int key);
+    void keyUp(int key);
 
 private:
     static bool parsePidVid(const std::string& pidvid, unsigned short& pid, unsigned short& vid);

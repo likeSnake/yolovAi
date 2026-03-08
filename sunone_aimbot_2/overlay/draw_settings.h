@@ -1,6 +1,10 @@
 #ifndef DRAW_SETTINGS_H
 #define DRAW_SETTINGS_H
 
+#ifdef _MSC_VER
+#pragma execution_character_set("utf-8")
+#endif
+
 void draw_capture_settings();
 void draw_capture_preview();
 void draw_target();

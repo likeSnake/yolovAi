@@ -325,15 +325,15 @@ struct OverlayTabItem
 };
 
 static const OverlayTabItem kOverlayTabs[] = {
-    { "Capture",       "Core",    "Frame source and input feed settings.",              draw_capture_settings },
-    { "Target",        "Core",    "Target selection and aim point offsets.",             draw_target },
-    { "Mouse",         "Core",    "Mouse behavior, input backend and motion profile.",   draw_mouse },
-    { "AI",            "Core",    "Model and detector thresholds.",                      draw_ai },
-    { "Buttons",       "Control", "Hotkeys for features and runtime actions.",           draw_buttons },
-    { "Overlay",       "Control", "Editor appearance and privacy options.",              draw_overlay },
-    { "Game Overlay",  "Control", "In-game render visuals and simulation options.",      draw_game_overlay_settings },
-    { "Stats",         "Monitor", "Performance and timing graphs.",                      draw_stats },
-    { "Debug",         "Monitor", "Screenshot bindings and diagnostics.",                draw_debug },
+    { "捕获",     "核心", "画面来源与输入源设置。",           draw_capture_settings },
+    { "目标",     "核心", "目标选择与瞄准偏移设置。",         draw_target },
+    { "鼠标",     "核心", "鼠标行为、输入后端与运动参数。",   draw_mouse },
+    { "智能识别", "核心", "模型与检测阈值设置。",             draw_ai },
+    { "按键",     "控制", "功能热键与运行时操作。",           draw_buttons },
+    { "界面",     "控制", "编辑器外观与录制隐私选项。",       draw_overlay },
+    { "游戏叠加", "控制", "游戏内绘制效果与模拟参数。",       draw_game_overlay_settings },
+    { "统计",     "监控", "性能与时序图表。",                 draw_stats },
+    { "调试",     "监控", "截图绑定与诊断信息。",             draw_debug },
 };
 
 static void DrawMainPanelBackground(const ImVec2& pos, const ImVec2& size)
@@ -736,7 +736,28 @@ void SetupImGui()
     fontConfig.OversampleH = 3;
     fontConfig.OversampleV = 2;
     fontConfig.PixelSnapH = true;
-    if (!io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeui.ttf", 14.0f, &fontConfig))
+    const ImWchar* glyphRanges = io.Fonts->GetGlyphRangesChineseFull();
+    const char* fontCandidates[] = {
+        "C:\\Windows\\Fonts\\msyh.ttc",
+        "C:\\Windows\\Fonts\\msyhbd.ttc",
+        "C:\\Windows\\Fonts\\msyhl.ttc",
+        "C:\\Windows\\Fonts\\msyh.ttf",
+        "C:\\Windows\\Fonts\\Deng.ttf",
+        "C:\\Windows\\Fonts\\Dengb.ttf",
+        "C:\\Windows\\Fonts\\simhei.ttf",
+        "C:\\Windows\\Fonts\\simsun.ttc",
+        "C:\\Windows\\Fonts\\segoeui.ttf"
+    };
+    bool fontLoaded = false;
+    for (const char* fontPath : fontCandidates)
+    {
+        if (io.Fonts->AddFontFromFileTTF(fontPath, 14.0f, &fontConfig, glyphRanges))
+        {
+            fontLoaded = true;
+            break;
+        }
+    }
+    if (!fontLoaded)
     {
         io.Fonts->AddFontDefault();
     }
@@ -840,7 +861,7 @@ void OverlayThread()
 
     SetupImGui();
 
-    bool show_overlay = false;
+    bool show_overlay = true;
 
     for (const auto& pair : KeyCodes::key_code_map)
         key_names.push_back(pair.first);
@@ -856,6 +877,11 @@ void OverlayThread()
     ZeroMemory(&msg, sizeof(msg));
     bool lastExcludeFromCapture = config.overlay_exclude_from_capture;
     Overlay_SetDisplayAffinity(g_hwnd, lastExcludeFromCapture);
+    g_autoResizeEnabled = true;
+    EnsureOverlayInsideWorkArea(g_hwnd);
+    ShowWindow(g_hwnd, SW_SHOW);
+    UpdateWindow(g_hwnd);
+    SetForegroundWindow(g_hwnd);
 
     while (!shouldExit)
     {
@@ -940,9 +966,9 @@ void OverlayThread()
             ImGui::BeginChild("##options_nav", ImVec2(sidebarWidth, 0.0f), true,
                 ImGuiWindowFlags_AlwaysUseWindowPadding | ImGuiWindowFlags_AlwaysVerticalScrollbar);
 
-            ImGui::TextUnformatted("SunOne Overlay");
+            ImGui::TextUnformatted("SunOne 面板");
             ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(143, 160, 182, 255));
-            ImGui::TextUnformatted("HOME to open/close");
+            ImGui::TextUnformatted("按 HOME 键打开/关闭");
             ImGui::PopStyleColor();
             ImGui::Dummy(ImVec2(0.0f, 2.0f));
 

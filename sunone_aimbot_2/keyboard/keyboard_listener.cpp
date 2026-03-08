@@ -195,7 +195,12 @@ void keyboardListener()
                         config.maxSpeedMultiplier,
                         config.predictionInterval,
                         config.auto_shoot,
-                        config.bScope_multiplier
+                        config.bScope_multiplier,
+                        config.auto_shoot_delay_index,
+                        config.auto_shoot_first_delay_ms,
+                        config.auto_shoot_hold_ms,
+                        config.auto_shoot_interval_ms,
+                        config.auto_quick_stop
                     );
                 }
                 reloadPressed = true;

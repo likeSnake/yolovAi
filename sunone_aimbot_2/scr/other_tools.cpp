@@ -121,7 +121,7 @@ static bool ReadFileToBuffer(const std::filesystem::path& path, std::vector<unsi
 static std::vector<std::string> GetModelFilesByExtInDir(const std::string& dir, const std::vector<std::string>& exts)
 {
     std::vector<std::string> files;
-
+   // std::cout << "Found file: " << dir << std::endl;
     std::error_code ec;
     std::filesystem::directory_iterator it(dir, ec);
     if (ec)

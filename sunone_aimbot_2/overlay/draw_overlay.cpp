@@ -22,10 +22,10 @@ void draw_overlay()
 {
     constexpr int kMinReadableOpacity = 220;
 
-    if (OverlayUI::BeginSection("Visual", "overlay_section_visual"))
+    if (OverlayUI::BeginSection("显示", "overlay_section_visual"))
     {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Overlay Opacity");
+        ImGui::TextUnformatted("界面透明度");
         ImGui::SameLine(0.0f, 8.0f);
         ImGui::SetNextItemWidth(OverlayCompactControlWidth());
         int prev_opacity = config.overlay_opacity;
@@ -45,7 +45,7 @@ void draw_overlay()
             config.overlay_ui_scale = ui_scale;
 
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("UI Fine Scale");
+        ImGui::TextUnformatted("界面缩放微调");
         ImGui::SameLine(0.0f, 8.0f);
         ImGui::SetNextItemWidth(OverlayCompactControlWidth());
         if (ImGui::SliderFloat("##overlay_ui_scale_slider", &ui_scale, 0.85f, 1.35f, "%.2f"))
@@ -57,9 +57,9 @@ void draw_overlay()
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Capture Privacy", "overlay_section_capture_privacy"))
+    if (OverlayUI::BeginSection("录制隐私", "overlay_section_capture_privacy"))
     {
-        if (ImGui::Checkbox("Hide Overlays From Recording", &config.overlay_exclude_from_capture))
+        if (ImGui::Checkbox("录制时隐藏本界面", &config.overlay_exclude_from_capture))
         {
             Overlay_ApplyCaptureExclusion();
             OverlayConfig_MarkDirty();

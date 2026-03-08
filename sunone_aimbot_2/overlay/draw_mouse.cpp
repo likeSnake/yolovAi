@@ -3,6 +3,7 @@
 #include <winsock2.h>
 #include <Windows.h>
 
+#include <algorithm>
 #include <shellapi.h>
 
 #include "imgui/imgui.h"
@@ -32,32 +33,48 @@ float prev_wind_W = config.wind_W;
 float prev_wind_M = config.wind_M;
 float prev_wind_D = config.wind_D;
 
+bool  prev_human_mouse_enabled = config.human_mouse_enabled;
+float prev_human_reaction_base_ms = config.human_reaction_base_ms;
+float prev_human_reaction_jitter_ms = config.human_reaction_jitter_ms;
+float prev_human_step_interval_ms = config.human_step_interval_ms;
+float prev_human_step_jitter_ms = config.human_step_jitter_ms;
+float prev_human_burst_min_ms = config.human_burst_min_ms;
+float prev_human_burst_max_ms = config.human_burst_max_ms;
+float prev_human_curve_strength = config.human_curve_strength;
+float prev_human_overshoot_probability = config.human_overshoot_probability;
+float prev_human_overshoot_ratio = config.human_overshoot_ratio;
+
 bool prev_auto_shoot = config.auto_shoot;
 float prev_bScope_multiplier = config.bScope_multiplier;
+int prev_auto_shoot_delay_index = config.auto_shoot_delay_index;
+float prev_auto_shoot_first_delay_ms = config.auto_shoot_first_delay_ms;
+float prev_auto_shoot_hold_ms = config.auto_shoot_hold_ms;
+float prev_auto_shoot_interval_ms = config.auto_shoot_interval_ms;
+bool prev_auto_quick_stop = config.auto_quick_stop;
 
 void draw_mouse()
 {
-    if (OverlayUI::BeginSection("FOV", "mouse_section_fov"))
+    if (OverlayUI::BeginSection("视野范围", "mouse_section_fov"))
     {
-        ImGui::SliderInt("FOV X", &config.fovX, 10, 120);
-        ImGui::SliderInt("FOV Y", &config.fovY, 10, 120);
+        ImGui::SliderInt("水平 FOV", &config.fovX, 10, 120);
+        ImGui::SliderInt("垂直 FOV", &config.fovY, 10, 120);
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Speed Multiplier", "mouse_section_speed_multiplier"))
+    if (OverlayUI::BeginSection("速度倍率", "mouse_section_speed_multiplier"))
     {
-        ImGui::SliderFloat("Min Speed Multiplier", &config.minSpeedMultiplier, 0.1f, 5.0f, "%.1f");
-        ImGui::SliderFloat("Max Speed Multiplier", &config.maxSpeedMultiplier, 0.1f, 5.0f, "%.1f");
+        ImGui::SliderFloat("最小速度倍率", &config.minSpeedMultiplier, 0.1f, 5.0f, "%.1f");
+        ImGui::SliderFloat("最大速度倍率", &config.maxSpeedMultiplier, 0.1f, 5.0f, "%.1f");
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Prediction", "mouse_section_prediction"))
+    if (OverlayUI::BeginSection("预测", "mouse_section_prediction"))
     {
-        ImGui::SliderFloat("Prediction Interval", &config.predictionInterval, 0.00f, 0.5f, "%.2f");
+        ImGui::SliderFloat("预测间隔", &config.predictionInterval, 0.00f, 0.5f, "%.2f");
         if (config.predictionInterval == 0.00f)
         {
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(255, 0, 0, 255), "-> Disabled");
+            ImGui::TextColored(ImVec4(255, 0, 0, 255), "-> 已禁用");
         }
 
         const bool predictionEnabled = (config.predictionInterval > 0.0f);
@@ -66,14 +83,14 @@ void draw_mouse()
             ImGui::BeginDisabled();
         }
         
-        if (ImGui::SliderInt("Future Positions", &config.prediction_futurePositions, 1, 40))
+        if (ImGui::SliderInt("未来位置点数", &config.prediction_futurePositions, 1, 40))
         {
             OverlayConfig_MarkDirty();
             input_method_changed.store(true);
         }
         
         ImGui::SameLine();
-        if (ImGui::Checkbox("Draw##draw_future_positions_button", &config.draw_futurePositions))
+        if (ImGui::Checkbox("绘制##draw_future_positions_button", &config.draw_futurePositions))
         {
             OverlayConfig_MarkDirty();
         }
@@ -81,22 +98,22 @@ void draw_mouse()
         if (!predictionEnabled)
         {
             ImGui::EndDisabled();
-            ImGui::TextDisabled("Enable Prediction Interval (> 0) to edit this section.");
+            ImGui::TextDisabled("将预测间隔设为大于 0 后才能编辑本区域。\n");
         }
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Target correction", "mouse_section_target_correction"))
+    if (OverlayUI::BeginSection("目标修正", "mouse_section_target_correction"))
     {
-        ImGui::SliderFloat("Snap Radius", &config.snapRadius, 0.1f, 5.0f, "%.1f");
-        ImGui::SliderFloat("Near Radius", &config.nearRadius, 1.0f, 40.0f, "%.1f");
-        ImGui::SliderFloat("Speed Curve Exponent", &config.speedCurveExponent, 0.1f, 10.0f, "%.1f");
-        ImGui::SliderFloat("Snap Boost Factor", &config.snapBoostFactor, 0.01f, 4.00f, "%.2f");
+        ImGui::SliderFloat("吸附半径", &config.snapRadius, 0.1f, 5.0f, "%.1f");
+        ImGui::SliderFloat("近距半径", &config.nearRadius, 1.0f, 40.0f, "%.1f");
+        ImGui::SliderFloat("速度曲线指数", &config.speedCurveExponent, 0.1f, 10.0f, "%.1f");
+        ImGui::SliderFloat("吸附增强系数", &config.snapBoostFactor, 0.01f, 4.00f, "%.2f");
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Game Profile", "mouse_section_game_profile"))
+    if (OverlayUI::BeginSection("游戏配置", "mouse_section_game_profile"))
     {
         std::vector<std::string> profile_names;
         for (const auto& kv : config.game_profiles)
@@ -116,7 +133,7 @@ void draw_mouse()
         for (const auto& name : profile_names)
             profile_items.push_back(name.c_str());
 
-        if (ImGui::Combo("Active Game Profile", &selected_index, profile_items.data(), static_cast<int>(profile_items.size())))
+        if (ImGui::Combo("当前游戏配置", &selected_index, profile_items.data(), static_cast<int>(profile_items.size())))
         {
             config.active_game = profile_names[selected_index];
             OverlayConfig_MarkDirty();
@@ -128,22 +145,35 @@ void draw_mouse()
                 config.maxSpeedMultiplier,
                 config.predictionInterval,
                 config.auto_shoot,
-                config.bScope_multiplier
+                config.bScope_multiplier,
+                config.auto_shoot_delay_index,
+                config.auto_shoot_first_delay_ms,
+                config.auto_shoot_hold_ms,
+                config.auto_shoot_interval_ms,
+                config.auto_quick_stop
             );
             input_method_changed.store(true);
         }
 
         const auto& gp = config.currentProfile();
 
-        ImGui::Text("Current profile: %s", gp.name.c_str());
-        ImGui::Text("Sens: %.4f", gp.sens);
-        ImGui::Text("Yaw:  %.4f", gp.yaw);
-        ImGui::Text("Pitch: %.4f", gp.pitch);
-        ImGui::Text("FOV Scaled: %s", gp.fovScaled ? "true" : "false");
+        ImGui::Text("当前配置：%s", gp.name.c_str());
+        ImGui::Text("灵敏度：%.4f", gp.sens);
+        ImGui::Text("Yaw：%.4f", gp.yaw);
+        ImGui::Text("Pitch：%.4f", gp.pitch);
+        ImGui::Text("FOV 缩放：%s", gp.fovScaled ? "是" : "否");
+        ImGui::Text("单帧最大移动：%d px", gp.maxFrameMovePx);
+
+        Config::GameProfile& modifiable = config.game_profiles[gp.name];
+        int maxFrameMovePx = modifiable.maxFrameMovePx;
+        if (ImGui::SliderInt("单帧最大移动像素", &maxFrameMovePx, Config::kMinFrameMovePx, Config::kMaxFrameMovePx))
+        {
+            modifiable.maxFrameMovePx = maxFrameMovePx;
+            OverlayConfig_MarkDirty();
+        }
 
         if (gp.name != "UNIFIED")
         {
-            Config::GameProfile& modifiable = config.game_profiles[gp.name];
             bool changed = false;
 
             float sens_f = static_cast<float>(modifiable.sens);
@@ -151,14 +181,14 @@ void draw_mouse()
             float pitch_f = static_cast<float>(modifiable.pitch);
             float baseFOV_f = static_cast<float>(modifiable.baseFOV);
 
-            changed |= ImGui::SliderFloat("Sensitivity", &sens_f, 0.001f, 10.0f, "%.4f");
+            changed |= ImGui::SliderFloat("灵敏度", &sens_f, 0.001f, 10.0f, "%.4f");
             changed |= ImGui::SliderFloat("Yaw", &yaw_f, 0.001f, 0.1f, "%.4f");
             changed |= ImGui::SliderFloat("Pitch", &pitch_f, 0.001f, 0.1f, "%.4f");
 
-            changed |= ImGui::Checkbox("FOV Scaled", &modifiable.fovScaled);
+            changed |= ImGui::Checkbox("FOV 缩放", &modifiable.fovScaled);
             if (modifiable.fovScaled)
             {
-                changed |= ImGui::SliderFloat("Base FOV", &baseFOV_f, 10.0f, 180.0f, "%.1f");
+                changed |= ImGui::SliderFloat("基础 FOV", &baseFOV_f, 10.0f, 180.0f, "%.1f");
             }
 
             if (changed)
@@ -181,12 +211,12 @@ void draw_mouse()
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Manage Profiles", "mouse_section_manage_profiles"))
+    if (OverlayUI::BeginSection("配置管理", "mouse_section_manage_profiles"))
     {
         static char new_profile_name[64] = "";
-        ImGui::InputText("New profile name", new_profile_name, sizeof(new_profile_name));
+        ImGui::InputText("新配置名称", new_profile_name, sizeof(new_profile_name));
         ImGui::SameLine();
-        if (ImGui::Button("Add Profile"))
+        if (ImGui::Button("添加配置"))
         {
             std::string name = std::string(new_profile_name);
             if (!name.empty() && config.game_profiles.count(name) == 0)
@@ -198,6 +228,7 @@ void draw_mouse()
                 gp.pitch = 0.022;
                 gp.fovScaled = false;
                 gp.baseFOV = 90.0;
+                gp.maxFrameMovePx = Config::kMaxFrameMovePx;
                 config.game_profiles[name] = gp;
                 config.active_game = name;
                 OverlayConfig_MarkDirty();
@@ -210,7 +241,7 @@ void draw_mouse()
         if (gp.name != "UNIFIED")
         {
             ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(200, 50, 50, 255));
-            if (ImGui::Button("Delete Current Profile"))
+            if (ImGui::Button("删除当前配置"))
             {
                 config.game_profiles.erase(gp.name);
                 if (!config.game_profiles.empty())
@@ -227,53 +258,59 @@ void draw_mouse()
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Easy No Recoil", "mouse_section_easy_no_recoil"))
+    if (OverlayUI::BeginSection("简易压枪", "mouse_section_easy_no_recoil"))
     {
-        ImGui::Checkbox("Easy No Recoil", &config.easynorecoil);
+        ImGui::Checkbox("启用简易压枪", &config.easynorecoil);
         if (!config.easynorecoil)
         {
             ImGui::BeginDisabled();
         }
 
-        ImGui::SliderFloat("No Recoil Strength", &config.easynorecoilstrength, 0.1f, 500.0f, "%.1f");
-        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "Left/Right Arrow keys: Adjust recoil strength by 10");
+        ImGui::SliderFloat("压枪强度", &config.easynorecoilstrength, 0.1f, 500.0f, "%.1f");
+        ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.0f, 1.0f), "左右方向键：每次调整 10 点压枪强度");
 
         if (config.easynorecoilstrength >= 100.0f)
         {
-            ImGui::TextColored(ImVec4(255, 255, 0, 255), "WARNING: High recoil strength may be detected.");
+            ImGui::TextColored(ImVec4(255, 255, 0, 255), "警告：过高的压枪强度可能更容易被检测。\n");
         }
 
         if (!config.easynorecoil)
         {
             ImGui::EndDisabled();
-            ImGui::TextDisabled("Enable Easy No Recoil to edit settings.");
+            ImGui::TextDisabled("启用简易压枪后才能编辑这些设置。\n");
         }
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Auto Shoot", "mouse_section_auto_shoot"))
+    if (OverlayUI::BeginSection("自动射击", "mouse_section_auto_shoot"))
     {
-        ImGui::Checkbox("Auto Shoot", &config.auto_shoot);
+        ImGui::Checkbox("启用自动射击", &config.auto_shoot);
         if (!config.auto_shoot)
         {
             ImGui::BeginDisabled();
         }
 
-        ImGui::SliderFloat("bScope Multiplier", &config.bScope_multiplier, 0.5f, 2.0f, "%.1f");
+        ImGui::SliderFloat("bScope 倍率", &config.bScope_multiplier, 0.5f, 2.0f, "%.1f");
+        ImGui::SliderInt("延迟开火指数", &config.auto_shoot_delay_index, Config::kMinAutoShootDelayIndex, Config::kMaxAutoShootDelayIndex);
+        ImGui::SliderFloat("首发延时 (ms)", &config.auto_shoot_first_delay_ms, 0.0f, 1000.0f, "%.0f");
+        ImGui::SliderFloat("开火时长 (ms)", &config.auto_shoot_hold_ms, 0.0f, 1000.0f, "%.0f");
+        ImGui::SliderFloat("开火间隔 (ms)", &config.auto_shoot_interval_ms, 0.0f, 1000.0f, "%.0f");
+        ImGui::Checkbox("自动急停", &config.auto_quick_stop);
+        ImGui::TextDisabled("开火时长 = 0 时保持旧版持续按住逻辑。");
 
         if (!config.auto_shoot)
         {
             ImGui::EndDisabled();
-            ImGui::TextDisabled("Enable Auto Shoot to edit settings.");
+            ImGui::TextDisabled("启用自动射击后才能编辑这些设置。\n");
         }
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Wind Mouse", "mouse_section_wind_mouse"))
+    if (OverlayUI::BeginSection("风力鼠标", "mouse_section_wind_mouse"))
     {
-        if (ImGui::Checkbox("Enable WindMouse", &config.wind_mouse_enabled))
+        if (ImGui::Checkbox("启用 WindMouse", &config.wind_mouse_enabled))
         {
             OverlayConfig_MarkDirty();
             input_method_changed.store(true);
@@ -284,27 +321,27 @@ void draw_mouse()
             ImGui::BeginDisabled();
         }
 
-        if (ImGui::SliderFloat("Gravity force", &config.wind_G, 4.00f, 40.00f, "%.2f"))
+        if (ImGui::SliderFloat("重力强度", &config.wind_G, 4.00f, 40.00f, "%.2f"))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderFloat("Wind fluctuation", &config.wind_W, 1.00f, 40.00f, "%.2f"))
+        if (ImGui::SliderFloat("风力波动", &config.wind_W, 1.00f, 40.00f, "%.2f"))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderFloat("Max step (velocity clip)", &config.wind_M, 1.00f, 40.00f, "%.2f"))
+        if (ImGui::SliderFloat("最大步长（速度裁剪）", &config.wind_M, 1.00f, 40.00f, "%.2f"))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::SliderFloat("Distance where behaviour changes", &config.wind_D, 1.00f, 40.00f, "%.2f"))
+        if (ImGui::SliderFloat("行为切换距离", &config.wind_D, 1.00f, 40.00f, "%.2f"))
         {
             OverlayConfig_MarkDirty();
         }
 
-        if (ImGui::Button("Reset Wind Mouse to default settings"))
+        if (ImGui::Button("恢复 WindMouse 默认设置"))
         {
             config.wind_G = 18.0f;
             config.wind_W = 15.0f;
@@ -316,22 +353,77 @@ void draw_mouse()
         if (!config.wind_mouse_enabled)
         {
             ImGui::EndDisabled();
-            ImGui::TextDisabled("Enable WindMouse to edit settings.");
+            ImGui::TextDisabled("启用 WindMouse 后才能编辑这些设置。\n");
         }
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Input Method", "mouse_section_input_method"))
+    if (OverlayUI::BeginSection("人手移动", "mouse_section_human_mouse"))
+    {
+        if (ImGui::Checkbox("启用人手移动", &config.human_mouse_enabled))
+        {
+            OverlayConfig_MarkDirty();
+            input_method_changed.store(true);
+        }
+
+        if (!config.human_mouse_enabled)
+        {
+            ImGui::BeginDisabled();
+        }
+
+        bool humanChanged = false;
+        humanChanged |= ImGui::SliderFloat("起手反应基准（ms）", &config.human_reaction_base_ms, 0.0f, 250.0f, "%.0f");
+        humanChanged |= ImGui::SliderFloat("起手反应抖动（ms）", &config.human_reaction_jitter_ms, 0.0f, 120.0f, "%.0f");
+        humanChanged |= ImGui::SliderFloat("步进间隔（ms）", &config.human_step_interval_ms, 1.0f, 20.0f, "%.1f");
+        humanChanged |= ImGui::SliderFloat("步进抖动（ms）", &config.human_step_jitter_ms, 0.0f, 8.0f, "%.1f");
+        humanChanged |= ImGui::SliderFloat("短时规划最短时长（ms）", &config.human_burst_min_ms, 4.0f, 60.0f, "%.0f");
+        humanChanged |= ImGui::SliderFloat("短时规划最长时长（ms）", &config.human_burst_max_ms, 8.0f, 120.0f, "%.0f");
+        humanChanged |= ImGui::SliderFloat("轨迹弯曲强度", &config.human_curve_strength, 0.0f, 0.40f, "%.2f");
+        humanChanged |= ImGui::SliderFloat("过冲概率", &config.human_overshoot_probability, 0.0f, 0.60f, "%.2f");
+        humanChanged |= ImGui::SliderFloat("过冲比例", &config.human_overshoot_ratio, 0.0f, 0.25f, "%.2f");
+
+        config.human_burst_max_ms = std::max(config.human_burst_max_ms, config.human_burst_min_ms + 1.0f);
+
+        if (humanChanged)
+        {
+            OverlayConfig_MarkDirty();
+        }
+
+        if (ImGui::Button("恢复人手移动默认设置"))
+        {
+            config.human_reaction_base_ms = 120.0f;
+            config.human_reaction_jitter_ms = 35.0f;
+            config.human_step_interval_ms = 8.0f;
+            config.human_step_jitter_ms = 2.5f;
+            config.human_burst_min_ms = 18.0f;
+            config.human_burst_max_ms = 46.0f;
+            config.human_curve_strength = 0.18f;
+            config.human_overshoot_probability = 0.20f;
+            config.human_overshoot_ratio = 0.06f;
+            OverlayConfig_MarkDirty();
+        }
+
+        if (!config.human_mouse_enabled)
+        {
+            ImGui::EndDisabled();
+            ImGui::TextDisabled("启用人手移动后才能编辑这些设置。\n");
+        }
+
+        OverlayUI::EndSection();
+    }
+
+    if (OverlayUI::BeginSection("输入方式", "mouse_section_input_method"))
     {
         std::vector<std::string> input_methods = { "WIN32", "GHUB", "ARDUINO", "KMBOX_NET", "KMBOX_A", "MAKCU" };
-
-        std::vector<const char*> method_items;
-        method_items.reserve(input_methods.size());
-        for (const auto& item : input_methods)
-        {
-            method_items.push_back(item.c_str());
-        }
+        std::vector<const char*> method_items = {
+            "Win32 标准输入",
+            "GHub",
+            "Arduino",
+            "KMBOX 网络版",
+            "KMBOX A",
+            "Makcu"
+        };
 
         int input_method_index = 0;
         for (size_t i = 0; i < input_methods.size(); ++i)
@@ -343,7 +435,7 @@ void draw_mouse()
             }
         }
 
-        if (ImGui::Combo("Mouse Input Method", &input_method_index, method_items.data(), static_cast<int>(method_items.size())))
+        if (ImGui::Combo("鼠标输入方式", &input_method_index, method_items.data(), static_cast<int>(method_items.size())))
         {
             std::string new_input_method = input_methods[input_method_index];
 
@@ -359,7 +451,7 @@ void draw_mouse()
         if (!inputWarning.empty())
         {
             ImGui::Spacing();
-            ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.27f, 1.0f), "Warning");
+            ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.27f, 1.0f), "警告");
             ImGui::TextWrapped("%s", inputWarning.c_str());
         }
 
@@ -369,11 +461,11 @@ void draw_mouse()
             {
                 if (arduinoSerial->isOpen())
                 {
-                    ImGui::TextColored(ImVec4(0, 255, 0, 255), "Arduino connected");
+                    ImGui::TextColored(ImVec4(0, 255, 0, 255), "Arduino 已连接");
                 }
                 else
                 {
-                    ImGui::TextColored(ImVec4(255, 0, 0, 255), "Arduino not connected");
+                    ImGui::TextColored(ImVec4(255, 0, 0, 255), "Arduino 未连接");
                 }
             }
 
@@ -400,7 +492,7 @@ void draw_mouse()
                 }
             }
 
-            if (ImGui::Combo("Arduino Port", &port_index, port_items.data(), static_cast<int>(port_items.size())))
+            if (ImGui::Combo("Arduino 端口", &port_index, port_items.data(), static_cast<int>(port_items.size())))
             {
                 config.arduino_port = port_list[port_index];
                 OverlayConfig_MarkDirty();
@@ -431,19 +523,19 @@ void draw_mouse()
                 }
             }
 
-            if (ImGui::Combo("Arduino Baudrate", &baud_rate_index, baud_rate_items.data(), static_cast<int>(baud_rate_items.size())))
+            if (ImGui::Combo("Arduino 波特率", &baud_rate_index, baud_rate_items.data(), static_cast<int>(baud_rate_items.size())))
             {
                 config.arduino_baudrate = baud_rate_list[baud_rate_index];
                 OverlayConfig_MarkDirty();
                 input_method_changed.store(true);
             }
 
-            if (ImGui::Checkbox("Arduino 16-bit Mouse", &config.arduino_16_bit_mouse))
+            if (ImGui::Checkbox("Arduino 16 位鼠标", &config.arduino_16_bit_mouse))
             {
                 OverlayConfig_MarkDirty();
                 input_method_changed.store(true);
             }
-            if (ImGui::Checkbox("Arduino Enable Keys", &config.arduino_enable_keys))
+            if (ImGui::Checkbox("Arduino 启用按键", &config.arduino_enable_keys))
             {
                 OverlayConfig_MarkDirty();
                 input_method_changed.store(true);
@@ -453,24 +545,24 @@ void draw_mouse()
         {
             if (ghub_version == "13.1.4")
             {
-                std::string ghub_version_label = "The correct version of Ghub is installed: " + ghub_version;
+                std::string ghub_version_label = "已安装正确版本的 GHub：" + ghub_version;
                 ImGui::Text(ghub_version_label.c_str());
             }
             else
             {
-                ImGui::Text("The wrong version of Ghub is installed or the path to Ghub is not set by default.\nDefault system path: C:\\Program Files\\LGHUB");
-                if (ImGui::Button("GHub Docs"))
+                ImGui::Text("当前安装的 GHub 版本不正确，或未使用默认安装路径。\n默认路径：C:\\Program Files\\LGHUB");
+                if (ImGui::Button("GHub 文档"))
                 {
                     ShellExecute(0, 0, L"https://github.com/SunOner/sunone_aimbot_2/blob/main/docs/guides.md#g-hub-input-method", 0, 0, SW_SHOW);
                 }
             }
 
-            ImGui::TextColored(ImVec4(255, 0, 0, 255), "Use at your own risk, the method is detected in some games.");
+            ImGui::TextColored(ImVec4(255, 0, 0, 255), "请自行承担风险，该方式在部分游戏中可能被检测。\n");
         }
         else if (config.input_method == "WIN32")
         {
-            ImGui::TextColored(ImVec4(255, 255, 255, 255), "This is a standard mouse input method, it may not work in most games. Use GHUB or ARDUINO.");
-            ImGui::TextColored(ImVec4(255, 0, 0, 255), "Use at your own risk, the method is detected in some games.");
+            ImGui::TextColored(ImVec4(255, 255, 255, 255), "这是标准 Win32 鼠标输入方式，在大多数游戏中可能无法工作。建议使用 GHUB 或 Arduino。\n");
+            ImGui::TextColored(ImVec4(255, 0, 0, 255), "请自行承担风险，该方式在部分游戏中可能被检测。\n");
         }
         else if (config.input_method == "KMBOX_NET")
         {
@@ -494,11 +586,13 @@ void draw_mouse()
                 last_uuid = config.kmbox_net_uuid;
             }
 
-            ImGui::InputText("IP", ip, sizeof(ip));
-            ImGui::InputText("Port", port, sizeof(port));
+            ImGui::Separator();
+            ImGui::TextDisabled("KMBOX_NET 连接参数");
+            ImGui::InputText("IP 地址", ip, sizeof(ip));
+            ImGui::InputText("端口", port, sizeof(port));
             ImGui::InputText("UUID", uuid, sizeof(uuid));
 
-            if (ImGui::Button("Save & Reconnect"))
+            if (ImGui::Button("保存并重连"))
             {
                 config.kmbox_net_ip = ip;
                 config.kmbox_net_port = port;
@@ -512,14 +606,14 @@ void draw_mouse()
 
             if (kmboxNetSerial && kmboxNetSerial->isOpen())
             {
-                ImGui::TextColored(ImVec4(0, 255, 0, 255), "kmboxNet connected");
+                ImGui::TextColored(ImVec4(0, 255, 0, 255), "KMBOX_NET 已连接");
             }
             else
             {
-                ImGui::TextColored(ImVec4(255, 0, 0, 255), "kmboxNet not connected");
+                ImGui::TextColored(ImVec4(255, 0, 0, 255), "KMBOX_NET 未连接");
             }
 
-            if (ImGui::Button("Reboot box"))
+            if (ImGui::Button("重启盒子"))
             {
                 if (kmboxNetSerial)
                 {
@@ -527,7 +621,7 @@ void draw_mouse()
                 }
             }
 
-            if (ImGui::Button("Change Kmbox image"))
+            if (ImGui::Button("更换 KMBOX 图片"))
             {
                 if (kmboxNetSerial)
                 {
@@ -548,10 +642,12 @@ void draw_mouse()
                 last_pidvid = config.kmbox_a_pidvid;
             }
 
+            ImGui::Separator();
+            ImGui::TextDisabled("KMBOX_A 连接参数");
             ImGui::InputText("PIDVID", pidvid, sizeof(pidvid));
-            ImGui::TextDisabled("Format: PPPPVVVV (one field)");
+            ImGui::TextDisabled("格式：PPPPVVVV（单字段）");
 
-            if (ImGui::Button("Save & Reconnect##kmbox_a"))
+            if (ImGui::Button("保存并重连##kmbox_a"))
             {
                 config.kmbox_a_pidvid = pidvid;
                 last_pidvid = config.kmbox_a_pidvid;
@@ -561,11 +657,11 @@ void draw_mouse()
 
             if (kmboxASerial && kmboxASerial->isOpen())
             {
-                ImGui::TextColored(ImVec4(0, 255, 0, 255), "kmboxA connected");
+                ImGui::TextColored(ImVec4(0, 255, 0, 255), "KMBOX_A 已连接");
             }
             else
             {
-                ImGui::TextColored(ImVec4(255, 0, 0, 255), "kmboxA not connected");
+                ImGui::TextColored(ImVec4(255, 0, 0, 255), "KMBOX_A 未连接");
             }
         }
         else if (config.input_method == "MAKCU")
@@ -593,7 +689,7 @@ void draw_mouse()
                 }
             }
 
-            if (ImGui::Combo("Makcu Port", &port_index, port_items.data(), static_cast<int>(port_items.size())))
+            if (ImGui::Combo("Makcu 端口", &port_index, port_items.data(), static_cast<int>(port_items.size())))
             {
                 config.makcu_port = port_list[port_index];
                 OverlayConfig_MarkDirty();
@@ -621,7 +717,7 @@ void draw_mouse()
                 }
             }
 
-            if (ImGui::Combo("Makcu Baudrate", &baud_index, baud_items.data(), static_cast<int>(baud_items.size())))
+            if (ImGui::Combo("Makcu 波特率", &baud_index, baud_items.data(), static_cast<int>(baud_items.size())))
             {
                 config.makcu_baudrate = baud_list[baud_index];
                 OverlayConfig_MarkDirty();
@@ -630,20 +726,31 @@ void draw_mouse()
 
             if (makcuSerial && makcuSerial->isOpen())
             {
-                ImGui::TextColored(ImVec4(0, 255, 0, 255), "Makcu connected");
+                ImGui::TextColored(ImVec4(0, 255, 0, 255), "Makcu 已连接");
             }
             else
             {
-                ImGui::TextColored(ImVec4(255, 0, 0, 255), "Makcu not connected");
+                ImGui::TextColored(ImVec4(255, 0, 0, 255), "Makcu 未连接");
             }
         }
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Warning", "mouse_section_warning"))
+    if (OverlayUI::BeginSection("提示", "mouse_section_warning"))
     {
-        ImGui::TextColored(ImVec4(255, 255, 255, 100), "Do not test shooting and aiming with the overlay is open.");
+        ImGui::TextColored(ImVec4(255, 255, 255, 100), "打开界面时请勿测试射击和瞄准功能。\n");
+        OverlayUI::EndSection();
+    }
+
+    if (OverlayUI::BeginSection("Moving Target Assist", "mouse_section_moving_target_assist"))
+    {
+        if (ImGui::Checkbox("Enable Moving Target Assist", &config.moving_target_assist_enabled))
+        {
+            OverlayConfig_MarkDirty();
+        }
+
+        ImGui::TextDisabled("Toggle moving-target prediction, short miss retention, and dynamic chase gain.");
         OverlayUI::EndSection();
     }
 
@@ -675,7 +782,12 @@ void draw_mouse()
             config.maxSpeedMultiplier,
             config.predictionInterval,
             config.auto_shoot,
-            config.bScope_multiplier);
+            config.bScope_multiplier,
+            config.auto_shoot_delay_index,
+            config.auto_shoot_first_delay_ms,
+            config.auto_shoot_hold_ms,
+            config.auto_shoot_interval_ms,
+            config.auto_quick_stop);
 
         OverlayConfig_MarkDirty();
     }
@@ -700,16 +812,37 @@ void draw_mouse()
             config.maxSpeedMultiplier,
             config.predictionInterval,
             config.auto_shoot,
-            config.bScope_multiplier);
+            config.bScope_multiplier,
+            config.auto_shoot_delay_index,
+            config.auto_shoot_first_delay_ms,
+            config.auto_shoot_hold_ms,
+            config.auto_shoot_interval_ms,
+            config.auto_quick_stop);
 
         OverlayConfig_MarkDirty();
     }
 
-    if (prev_auto_shoot != config.auto_shoot ||
-        prev_bScope_multiplier != config.bScope_multiplier)
+    if (prev_human_mouse_enabled != config.human_mouse_enabled ||
+        prev_human_reaction_base_ms != config.human_reaction_base_ms ||
+        prev_human_reaction_jitter_ms != config.human_reaction_jitter_ms ||
+        prev_human_step_interval_ms != config.human_step_interval_ms ||
+        prev_human_step_jitter_ms != config.human_step_jitter_ms ||
+        prev_human_burst_min_ms != config.human_burst_min_ms ||
+        prev_human_burst_max_ms != config.human_burst_max_ms ||
+        prev_human_curve_strength != config.human_curve_strength ||
+        prev_human_overshoot_probability != config.human_overshoot_probability ||
+        prev_human_overshoot_ratio != config.human_overshoot_ratio)
     {
-        prev_auto_shoot = config.auto_shoot;
-        prev_bScope_multiplier = config.bScope_multiplier;
+        prev_human_mouse_enabled = config.human_mouse_enabled;
+        prev_human_reaction_base_ms = config.human_reaction_base_ms;
+        prev_human_reaction_jitter_ms = config.human_reaction_jitter_ms;
+        prev_human_step_interval_ms = config.human_step_interval_ms;
+        prev_human_step_jitter_ms = config.human_step_jitter_ms;
+        prev_human_burst_min_ms = config.human_burst_min_ms;
+        prev_human_burst_max_ms = config.human_burst_max_ms;
+        prev_human_curve_strength = config.human_curve_strength;
+        prev_human_overshoot_probability = config.human_overshoot_probability;
+        prev_human_overshoot_ratio = config.human_overshoot_ratio;
 
         globalMouseThread->updateConfig(
             config.detection_resolution,
@@ -719,7 +852,46 @@ void draw_mouse()
             config.maxSpeedMultiplier,
             config.predictionInterval,
             config.auto_shoot,
-            config.bScope_multiplier);
+            config.bScope_multiplier,
+            config.auto_shoot_delay_index,
+            config.auto_shoot_first_delay_ms,
+            config.auto_shoot_hold_ms,
+            config.auto_shoot_interval_ms,
+            config.auto_quick_stop);
+
+        OverlayConfig_MarkDirty();
+    }
+
+    if (prev_auto_shoot != config.auto_shoot ||
+        prev_bScope_multiplier != config.bScope_multiplier ||
+        prev_auto_shoot_delay_index != config.auto_shoot_delay_index ||
+        prev_auto_shoot_first_delay_ms != config.auto_shoot_first_delay_ms ||
+        prev_auto_shoot_hold_ms != config.auto_shoot_hold_ms ||
+        prev_auto_shoot_interval_ms != config.auto_shoot_interval_ms ||
+        prev_auto_quick_stop != config.auto_quick_stop)
+    {
+        prev_auto_shoot = config.auto_shoot;
+        prev_bScope_multiplier = config.bScope_multiplier;
+        prev_auto_shoot_delay_index = config.auto_shoot_delay_index;
+        prev_auto_shoot_first_delay_ms = config.auto_shoot_first_delay_ms;
+        prev_auto_shoot_hold_ms = config.auto_shoot_hold_ms;
+        prev_auto_shoot_interval_ms = config.auto_shoot_interval_ms;
+        prev_auto_quick_stop = config.auto_quick_stop;
+
+        globalMouseThread->updateConfig(
+            config.detection_resolution,
+            config.fovX,
+            config.fovY,
+            config.minSpeedMultiplier,
+            config.maxSpeedMultiplier,
+            config.predictionInterval,
+            config.auto_shoot,
+            config.bScope_multiplier,
+            config.auto_shoot_delay_index,
+            config.auto_shoot_first_delay_ms,
+            config.auto_shoot_hold_ms,
+            config.auto_shoot_interval_ms,
+            config.auto_quick_stop);
 
         OverlayConfig_MarkDirty();
     }

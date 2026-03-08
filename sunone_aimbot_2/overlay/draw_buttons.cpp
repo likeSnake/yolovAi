@@ -28,7 +28,7 @@ bool drawButtonBindingRows(const char* comboPrefix, std::vector<std::string>& bi
 {
     if (key_names_cstrs.empty())
     {
-        ImGui::TextDisabled("No key list available.");
+        ImGui::TextDisabled("没有可用的按键列表。\n");
         return false;
     }
 
@@ -110,17 +110,17 @@ void drawBindingSection(const char* title, const char* sectionId, const char* co
 
 void draw_buttons()
 {
-    drawBindingSection("Targeting Buttons", "buttons_section_targeting", "Targeting Button", config.button_targeting);
-    drawBindingSection("Shoot Buttons", "buttons_section_shoot", "Shoot Button", config.button_shoot);
-    drawBindingSection("Zoom Buttons", "buttons_section_zoom", "Zoom Button", config.button_zoom);
-    drawBindingSection("Exit Buttons", "buttons_section_exit", "Exit Button", config.button_exit);
-    drawBindingSection("Pause Buttons", "buttons_section_pause", "Pause Button", config.button_pause);
-    drawBindingSection("Reload Config Buttons", "buttons_section_reload", "Reload config Button", config.button_reload_config);
-    drawBindingSection("Overlay Buttons", "buttons_section_overlay", "Overlay Button", config.button_open_overlay);
+    drawBindingSection("瞄准按键", "buttons_section_targeting", "Targeting Button", config.button_targeting);
+    drawBindingSection("射击按键", "buttons_section_shoot", "Shoot Button", config.button_shoot);
+    drawBindingSection("开镜按键", "buttons_section_zoom", "Zoom Button", config.button_zoom);
+    drawBindingSection("退出按键", "buttons_section_exit", "Exit Button", config.button_exit);
+    drawBindingSection("暂停按键", "buttons_section_pause", "Pause Button", config.button_pause);
+    drawBindingSection("重载配置按键", "buttons_section_reload", "Reload config Button", config.button_reload_config);
+    drawBindingSection("界面开关键", "buttons_section_overlay", "Overlay Button", config.button_open_overlay);
 
-    if (OverlayUI::BeginSection("Arrow Key Options", "buttons_section_arrows"))
+    if (OverlayUI::BeginSection("方向键选项", "buttons_section_arrows"))
     {
-        if (ImGui::Checkbox("Enable arrows keys options", &config.enable_arrows_settings))
+        if (ImGui::Checkbox("启用方向键快捷调整", &config.enable_arrows_settings))
         {
             OverlayConfig_MarkDirty();
         }

@@ -56,7 +56,7 @@ static bool drawScreenshotButtonRows()
 {
     if (key_names_cstrs.empty())
     {
-        ImGui::TextDisabled("No key list available.");
+        ImGui::TextDisabled("没有可用的按键列表。\n");
         return false;
     }
 
@@ -223,7 +223,7 @@ void draw_debug_frame()
 
     if (!g_debugSRV) return;
 
-    ImGui::SliderFloat("Debug scale", &debug_scale, 0.1f, 2.0f, "%.1fx");
+    ImGui::SliderFloat("调试缩放", &debug_scale, 0.1f, 2.0f, "%.1fx");
 
     ImVec2 image_size(texW * debug_scale, texH * debug_scale);
     ImGui::Image(g_debugSRV, image_size);
@@ -322,9 +322,9 @@ void draw_debug_frame()
 
 void draw_capture_preview()
 {
-    if (OverlayUI::BeginSection("Capture Preview", "capture_section_preview"))
+    if (OverlayUI::BeginSection("捕获预览", "capture_section_preview"))
     {
-        if (ImGui::Checkbox("Show Preview Window", &config.show_window))
+        if (ImGui::Checkbox("显示预览窗口", &config.show_window))
         {
             OverlayConfig_MarkDirty();
         }
@@ -340,15 +340,15 @@ void draw_capture_preview()
 
 void draw_debug()
 {
-    if (OverlayUI::BeginSection("Screenshot Buttons", "debug_section_screenshot_buttons"))
+    if (OverlayUI::BeginSection("截图按键", "debug_section_screenshot_buttons"))
     {
         if (drawScreenshotButtonRows())
             OverlayConfig_MarkDirty();
 
-        ImGui::InputInt("Screenshot delay", &config.screenshot_delay, 50, 500);
-        ImGui::Checkbox("Verbose console output", &config.verbose);
+        ImGui::InputInt("截图延迟", &config.screenshot_delay, 50, 500);
+        ImGui::Checkbox("详细控制台输出", &config.verbose);
 
-        if (ImGui::Button("Print OpenCV build information##button_cv2_build_info"))
+        if (ImGui::Button("打印 OpenCV 构建信息##button_cv2_build_info"))
         {
             std::cout << cv::getBuildInformation() << std::endl;
         }

@@ -53,6 +53,10 @@ KmboxNetConnection::~KmboxNetConnection()
     monitor_running_ = false;
     if (monitor_thread_.joinable())
         monitor_thread_.join();
+    if (is_open_)
+    {
+        kmNet_unmask_all();
+    }
     kmNet_monitor(0);
     WSACleanup();
 }

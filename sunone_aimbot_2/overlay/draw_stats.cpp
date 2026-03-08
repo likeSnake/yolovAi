@@ -13,6 +13,25 @@
 #include "capture.h"
 #include "overlay/ui_sections.h"
 
+namespace
+{
+const char* GetCaptureMethodLabel(const std::string& method)
+{
+    if (method == "duplication_api") return "桌面复制";
+    if (method == "winrt") return "WinRT";
+    if (method == "virtual_camera") return "虚拟摄像头";
+    if (method == "udp_capture") return "UDP 捕获";
+    return method.c_str();
+}
+
+const char* GetBackendLabel(const std::string& backend)
+{
+    if (backend == "TRT") return "TensorRT";
+    if (backend == "DML") return "DirectML";
+    return backend.c_str();
+}
+}
+
 void draw_stats()
 {
     static float preprocess_times[120] = {};
@@ -108,15 +127,15 @@ void draw_stats()
         last_avg_update_time = now;
     }
 
-    if (OverlayUI::BeginSection("Time Breakdown", "stats_section_time_breakdown"))
+    if (OverlayUI::BeginSection("耗时分解", "stats_section_time_breakdown"))
     {
-        ImGui::PlotLines("Preprocess", preprocess_times, IM_ARRAYSIZE(preprocess_times), index_inf, nullptr, 0.0f, 20.0f, ImVec2(0, 40));
-        ImGui::SameLine(); ImGui::Text("%.2f | Avg: %.2f", current_preprocess, avg_preprocess_cached);
+        ImGui::PlotLines("预处理", preprocess_times, IM_ARRAYSIZE(preprocess_times), index_inf, nullptr, 0.0f, 20.0f, ImVec2(0, 40));
+        ImGui::SameLine(); ImGui::Text("%.2f | 平均：%.2f", current_preprocess, avg_preprocess_cached);
 
-        ImGui::PlotLines("Inference", inference_times, IM_ARRAYSIZE(inference_times), index_inf, nullptr, 0.0f, 20.0f, ImVec2(0, 40));
+        ImGui::PlotLines("推理", inference_times, IM_ARRAYSIZE(inference_times), index_inf, nullptr, 0.0f, 20.0f, ImVec2(0, 40));
         ImGui::SameLine();
 
-        ImGui::Text("%.2f | Avg:", current_inference);
+        ImGui::Text("%.2f | 平均：", current_inference);
         ImGui::SameLine();
 
         const bool inf_slow = (avg_inference_cached > 20.0f);
@@ -128,23 +147,23 @@ void draw_stats()
         if (inf_slow)
             ImGui::PopStyleColor();
 
-        ImGui::PlotLines("Copy", copy_times, IM_ARRAYSIZE(copy_times), index_inf, nullptr, 0.0f, 10.0f, ImVec2(0, 40));
-        ImGui::SameLine(); ImGui::Text("%.2f | Avg: %.2f", current_copy, avg_copy_cached);
+        ImGui::PlotLines("拷贝", copy_times, IM_ARRAYSIZE(copy_times), index_inf, nullptr, 0.0f, 10.0f, ImVec2(0, 40));
+        ImGui::SameLine(); ImGui::Text("%.2f | 平均：%.2f", current_copy, avg_copy_cached);
 
-        ImGui::PlotLines("Postprocess", postprocess_times, IM_ARRAYSIZE(postprocess_times), index_inf, nullptr, 0.0f, 10.0f, ImVec2(0, 40));
-        ImGui::SameLine(); ImGui::Text("%.2f | Avg: %.2f", current_post, avg_post_cached);
+        ImGui::PlotLines("后处理", postprocess_times, IM_ARRAYSIZE(postprocess_times), index_inf, nullptr, 0.0f, 10.0f, ImVec2(0, 40));
+        ImGui::SameLine(); ImGui::Text("%.2f | 平均：%.2f", current_post, avg_post_cached);
 
         ImGui::PlotLines("NMS", nms_times, IM_ARRAYSIZE(nms_times), index_inf, nullptr, 0.0f, 5.0f, ImVec2(0, 40));
-        ImGui::SameLine(); ImGui::Text("%.2f | Avg: %.2f", current_nms, avg_nms_cached);
+        ImGui::SameLine(); ImGui::Text("%.2f | 平均：%.2f", current_nms, avg_nms_cached);
 
         OverlayUI::EndSection();
     }
 
-    if (OverlayUI::BeginSection("Capture FPS", "stats_section_capture_fps"))
+    if (OverlayUI::BeginSection("捕获 FPS", "stats_section_capture_fps"))
     {
         ImGui::PlotLines("##fps_plot", capture_fps_vals, IM_ARRAYSIZE(capture_fps_vals), index_fps, nullptr, 0.0f, 144.0f, ImVec2(0, 60));
         ImGui::SameLine();
-        ImGui::Text("Now: %.1f | Avg: %.1f", current_fps, avg_fps_cached);
+        ImGui::Text("当前：%.1f | 平均：%.1f", current_fps, avg_fps_cached);
         OverlayUI::EndSection();
     }
 
@@ -165,65 +184,65 @@ void draw_stats()
     const float currentFrameTimeMs = (current_fps > 0.01f) ? (1000.0f / current_fps) : 0.0f;
     const float avgFrameTimeMs = (avg_fps_cached > 0.01f) ? (1000.0f / avg_fps_cached) : 0.0f;
 
-    std::string captureSource = "Unknown";
+    std::string captureSource = "未知";
     if (config.capture_method == "duplication_api")
     {
-        captureSource = "Monitor " + std::to_string(std::max(0, config.monitor_idx) + 1);
+        captureSource = "显示器 " + std::to_string(std::max(0, config.monitor_idx) + 1);
     }
     else if (config.capture_method == "winrt")
     {
         if (config.capture_target == "window")
         {
             captureSource = config.capture_window_title.empty()
-                ? "Window target is empty"
-                : "Window: " + config.capture_window_title;
+                ? "窗口目标为空"
+                : "窗口：" + config.capture_window_title;
         }
         else
         {
-            captureSource = "Monitor " + std::to_string(std::max(0, config.monitor_idx) + 1);
+            captureSource = "显示器 " + std::to_string(std::max(0, config.monitor_idx) + 1);
         }
     }
     else if (config.capture_method == "virtual_camera")
     {
         captureSource =
-            "Camera: " + config.virtual_camera_name + " (" +
+            "摄像头：" + config.virtual_camera_name + "（" +
             std::to_string(config.virtual_camera_width) + "x" +
-            std::to_string(config.virtual_camera_heigth) + ")";
+            std::to_string(config.virtual_camera_heigth) + "）";
     }
     else if (config.capture_method == "udp_capture")
     {
         captureSource = "UDP " + config.udp_ip + ":" + std::to_string(config.udp_port);
     }
 
-    if (OverlayUI::BeginSection("Capture Details", "stats_section_capture_details"))
+    if (OverlayUI::BeginSection("捕获详情", "stats_section_capture_details"))
     {
-        ImGui::Text("Method: %s", config.capture_method.c_str());
-        ImGui::Text("Backend: %s", config.backend.c_str());
-        ImGui::TextWrapped("Source: %s", captureSource.c_str());
+        ImGui::Text("捕获方式：%s", GetCaptureMethodLabel(config.capture_method));
+        ImGui::Text("推理后端：%s", GetBackendLabel(config.backend));
+        ImGui::TextWrapped("来源：%s", captureSource.c_str());
 
         if (screenWidth > 0 && screenHeight > 0)
-            ImGui::Text("Desktop size: %dx%d", screenWidth, screenHeight);
+            ImGui::Text("桌面分辨率：%dx%d", screenWidth, screenHeight);
         else
-            ImGui::TextDisabled("Desktop size: n/a");
+            ImGui::TextDisabled("桌面分辨率：无");
 
         if (latestWidth > 0 && latestHeight > 0)
-            ImGui::Text("Latest frame: %dx%d", latestWidth, latestHeight);
+            ImGui::Text("最近帧尺寸：%dx%d", latestWidth, latestHeight);
         else
-            ImGui::TextDisabled("Latest frame: n/a");
+            ImGui::TextDisabled("最近帧尺寸：无");
 
-        ImGui::Text("Detection resolution: %d", config.detection_resolution);
+        ImGui::Text("检测分辨率：%d", config.detection_resolution);
         if (captureFpsLimit > 0)
-            ImGui::Text("Capture FPS limit: %d", captureFpsLimit);
+            ImGui::Text("捕获 FPS 限制：%d", captureFpsLimit);
         else
-            ImGui::Text("Capture FPS limit: unlimited");
+            ImGui::Text("捕获 FPS 限制：不限");
 
         if (currentFrameTimeMs > 0.0f || avgFrameTimeMs > 0.0f)
-            ImGui::Text("Frame time: now %.2f ms | avg %.2f ms", currentFrameTimeMs, avgFrameTimeMs);
+            ImGui::Text("帧耗时：当前 %.2f ms | 平均 %.2f ms", currentFrameTimeMs, avgFrameTimeMs);
         else
-            ImGui::TextDisabled("Frame time: n/a");
+            ImGui::TextDisabled("帧耗时：无");
 
-        ImGui::Text("Frame queue depth: %d", static_cast<int>(queueDepth));
-        ImGui::Text("Circle mask: %s", config.circle_mask ? "on" : "off");
+        ImGui::Text("帧队列深度：%d", static_cast<int>(queueDepth));
+        ImGui::Text("圆形遮罩：%s", config.circle_mask ? "开启" : "关闭");
 
 #ifdef USE_CUDA
         if (config.backend == "TRT")
@@ -238,26 +257,26 @@ void draw_stats()
 
             std::string directCaptureStatus;
             if (!canUseCudaCapture)
-                directCaptureStatus = "N/A (requires duplication_api)";
+                directCaptureStatus = "不可用（需要 duplication_api）";
             else if (!config.capture_use_cuda)
-                directCaptureStatus = "Disabled by user";
+                directCaptureStatus = "已被用户关闭";
             else if (config.circle_mask)
-                directCaptureStatus = "CPU fallback (circle mask is enabled)";
+                directCaptureStatus = "CPU 回退（已开启圆形遮罩）";
             else if (depthMaskEnabled)
-                directCaptureStatus = "CPU fallback (depth mask is enabled)";
+                directCaptureStatus = "CPU 回退（已开启深度遮罩）";
             else
-                directCaptureStatus = "Active";
+                directCaptureStatus = "运行中";
 
             ImGui::Separator();
-            ImGui::Text("CUDA Direct Capture: %s", config.capture_use_cuda ? "enabled" : "disabled");
-            ImGui::Text("Depth mask: %s", depthMaskEnabled ? "on" : "off");
-            ImGui::Text("Capture pipeline: %s", directCaptureActive ? "GPU direct path" : "CPU readback");
+            ImGui::Text("CUDA 直连捕获：%s", config.capture_use_cuda ? "开启" : "关闭");
+            ImGui::Text("深度遮罩：%s", depthMaskEnabled ? "开启" : "关闭");
+            ImGui::Text("捕获管线：%s", directCaptureActive ? "GPU 直连路径" : "CPU 回读路径");
 
             if (directCaptureActive)
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.35f, 1.0f, 0.45f, 1.0f));
             else
                 ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.78f, 0.28f, 1.0f));
-            ImGui::TextWrapped("Direct capture status: %s", directCaptureStatus.c_str());
+            ImGui::TextWrapped("直连捕获状态：%s", directCaptureStatus.c_str());
             ImGui::PopStyleColor();
         }
 #endif

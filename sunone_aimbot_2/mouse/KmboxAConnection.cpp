@@ -117,3 +117,15 @@ void KmboxAConnection::wheel(int delta)
     KM_wheel(static_cast<unsigned char>(wheel_delta));
 }
 
+void KmboxAConnection::keyDown(int key)
+{
+    if (!is_open_) return;
+    KM_down(static_cast<unsigned char>(key));
+}
+
+void KmboxAConnection::keyUp(int key)
+{
+    if (!is_open_) return;
+    KM_up(static_cast<unsigned char>(key));
+}
+

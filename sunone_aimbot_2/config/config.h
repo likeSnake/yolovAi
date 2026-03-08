@@ -9,6 +9,11 @@
 class Config
 {
 public:
+    static constexpr int kMinFrameMovePx = 1;
+    static constexpr int kMaxFrameMovePx = 50;
+    static constexpr int kMinAutoShootDelayIndex = 1;
+    static constexpr int kMaxAutoShootDelayIndex = 30;
+
     // Capture
     std::string capture_method; // "duplication_api", "winrt", "virtual_camera", "udp_capture"
     std::string capture_target;
@@ -40,6 +45,7 @@ public:
     float predictionInterval;
     int prediction_futurePositions;
     bool draw_futurePositions;
+    bool moving_target_assist_enabled;
 
     float snapRadius;
     float nearRadius;
@@ -56,6 +62,18 @@ public:
     float wind_W;
     float wind_M;
     float wind_D;
+
+    // Humanized mouse
+    bool human_mouse_enabled;
+    float human_reaction_base_ms;
+    float human_reaction_jitter_ms;
+    float human_step_interval_ms;
+    float human_step_jitter_ms;
+    float human_burst_min_ms;
+    float human_burst_max_ms;
+    float human_curve_strength;
+    float human_overshoot_probability;
+    float human_overshoot_ratio;
 
     // Arduino
     int arduino_baudrate;
@@ -78,6 +96,11 @@ public:
     // Mouse shooting
     bool auto_shoot;
     float bScope_multiplier;
+    int auto_shoot_delay_index;
+    float auto_shoot_first_delay_ms;
+    float auto_shoot_hold_ms;
+    float auto_shoot_interval_ms;
+    bool auto_quick_stop;
 
     // AI
     std::string backend;
@@ -200,6 +223,11 @@ public:
     // Classes
     int class_player;
     int class_head;
+    std::vector<int> target_class_priority;
+
+    void normalizeTargetClassPriority();
+    int targetClassPriorityIndex(int classId, bool disableHeadshot) const;
+    bool isTargetClassEnabled(int classId, bool disableHeadshot) const;
 
     // Debug
     bool show_window;
@@ -216,12 +244,15 @@ public:
         double pitch;
         bool fovScaled;
         double baseFOV;
+        int maxFrameMovePx;
     };
 
     std::unordered_map<std::string, GameProfile> game_profiles;
     std::string                                  active_game;
 
     const GameProfile & currentProfile() const;
+    int currentMaxFrameMovePx() const;
+    void clampControlFrameMove(double& deltaX, double& deltaY, double extraMovePx = 0.0) const;
     std::pair<double, double> degToCounts(double degX, double degY, double fovNow) const;
 
     bool loadConfig(const std::string& filename = "config.ini");

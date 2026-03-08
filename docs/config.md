@@ -124,6 +124,7 @@ Defaults below are first-run defaults from `config.cpp`.
 | `predictionInterval` | float | `0.01` | UI range `0.00..0.5`; `0.00` disables prediction |
 | `prediction_futurePositions` | int | `20` | UI range `1..40` |
 | `draw_futurePositions` | bool | `true` | Draw predicted path |
+| `moving_target_assist_enabled` | bool | `true` | Master switch for moving-target lock retention, predictive lead, tracker-velocity blending, and dynamic chase gain |
 | `snapRadius` | float | `1.5` | UI range `0.1..5.0` |
 | `nearRadius` | float | `25.0` | UI range `1.0..40.0` |
 | `speedCurveExponent` | float | `3.0` | UI range `0.1..10.0` |
@@ -178,6 +179,11 @@ Defaults below are first-run defaults from `config.cpp`.
 |---|---|---:|---|
 | `auto_shoot` | bool | `false` | Auto fire logic |
 | `bScope_multiplier` | float | `1.0` | UI range `0.5..2.0` |
+| `auto_shoot_delay_index` | int | `1` | UI range `1..30`; number of consecutive lock checks required before firing |
+| `auto_shoot_first_delay_ms` | float | `0.0` | UI range `0..1000`; extra one-time delay before the first auto-shot after lock |
+| `auto_shoot_hold_ms` | float | `0.0` | UI range `0..1000`; hold duration for each auto-shot burst; `0` keeps legacy continuous hold |
+| `auto_shoot_interval_ms` | float | `0.0` | UI range `0..1000`; cooldown between bursts after a timed release |
+| `auto_quick_stop` | bool | `false` | Release `W/A/S/D` when the first auto-shot starts; currently implemented for `WIN32`, `KMBOX_NET`, and `KMBOX_A` keyboard output paths |
 
 ### 4.10 AI
 
@@ -333,8 +339,8 @@ Format:
 
 ```ini
 [Games]
-UNIFIED = 1.0,0.022,0.022,false,0.0
-MyGame = 1.2,0.022,0.022,true,103.0
+UNIFIED = 1.0,0.022,0.022,false,0.0,50
+MyGame = 1.2,0.022,0.022,true,103.0,18
 ```
 
 Field order:
@@ -344,6 +350,7 @@ Field order:
 3. `pitch` (optional; defaults to yaw if missing)
 4. `fovScaled` (`true`/`false`, optional)
 5. `baseFOV` (optional)
+6. `maxFrameMovePx` (optional; clamps per-frame control movement to `1-50`, defaults to `50`)
 
 ## 5. Special Notes
 
